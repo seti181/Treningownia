@@ -14,11 +14,11 @@ One app that:
 
 Targets: a **1:20 half marathon** (3:47 min/km) by late 2028 and **7c** in climbing by May 2027. Running and climbing are separate tracks in one week: about 3 runs and 3 climbs a week, Sunday always a climb, 6–7 training days with easier periods. The shoulder rehab is still on and keeps its rules (CLAUDE.md): no pull-ups or pulling blocks; straight-arm hangboard hangs are allowed.
 
-## Where things stand (25 November 2026)
+## Where things stand (30 November 2026)
 
 Live at https://seti181.github.io/Treningownia/ (public repository github.com/seti181/Treningownia). Every push to `main` runs the tests and publishes only if they pass.
 
-**Now:** the owner uses the app for a few weeks from 25 November 2026, then we tune it together (Next 1). The 5 km test falls in that time (mid-December), so the first strides proposal will show up on its own.
+**Now:** the owner uses the app from 25 November 2026; the first check (30 November) was all OK, so nothing to tune yet (Next 1). The 5 km test falls in that time (mid-December), so the first strides proposal will show up on its own.
 
 | Area | State | Docs |
 |---|---|---|
@@ -50,7 +50,7 @@ Items 1 to 4 are built and live (see the decision log). Item 5 was the "later an
 
 ## Next (to agree with the owner)
 
-1. **Use it for a couple of weeks**, then tune: points per block, challenge targets, proposal steps. Real phones may show things tests can't (voice, vibration, wake lock, installing).
+1. **Keep using it** (first check on 30 November 2026: all OK), then tune when something comes up: points per block, challenge targets, proposal steps. Real phones may show things tests can't (voice, vibration, wake lock, installing).
 2. **The 5 km test (mid-December 2026):** the app proposes it after 6 logged runs. After it, strides and then tempo come as proposals (built 25 November 2026, docs/blocks.md); check the first steps with the owner once they appear.
 3. **Race plan for the half marathon** (possibly Porto, September 2027): phases counted back from race day (base, build, peak, taper), weekly long-run and volume targets, race-pace sessions.
 
@@ -90,5 +90,6 @@ Items 1 to 4 are built and live (see the decision log). Item 5 was the "later an
 - 2026-11-25: climbing projects built, with the owner's go: Więcej → Projekty (name, grade, start, place, note), tries picked in the route list, the first OS/Flash/RP sends it (+20 on that day, toward the climbing level, badge "Pierwszy projekt"); everything computed from the log.
 - 2026-11-25: quality runs after the 5 km test, with the owner's go: proposals change Mój tydzień step by step (an easy run, Wednesday first, → strides; 3 light strides runs → tempo; 2 tempo runs at effort ≤ 7 → +5 min threshold up to 30). One quality run a week; in a recovery week it shows as an easy run. Intervals wait for the race plan.
 - 2026-11-25: hangboard added weight after rehab, with the owner's go: a backpack weighed on the bathroom scale (weights and dumbbells later); on 15 mm at 15 s → +2 kg and 10 s, then time to 15 s, up to +10 kg. Nothing of it shows while rehab is on.
-- 2026-11-30: pull-up bar and HIIT, at the owner's request: door-frame bar blocks (straight-arm hang now; hanging knee raises from rehab phase 4, since the owner says only a full pull-up still hurts but rehab is on; pull-ups after rehab), three HIIT blocks on the Siła track (Tabata, a 3-round circuit, and "Trening więzienny", the prison-style workout Claude picked: 4 rounds of burpees, push-ups, squats, lunges and a plank), full burpees, a warning for more than 2 HIIT a week or HIIT the day before a long run, no proposals for HIIT. New in the player and editor: rounds. 11 new animations.
+- 2026-11-30: pull-up bar and HIIT, at the owner's request: door-frame bar blocks (straight-arm hang now; hanging knee raises from rehab phase 4, since the owner says only a full pull-up still hurts but rehab is on; pull-ups after rehab), three HIIT blocks on the Siła track (Tabata, a 3-round circuit, and "Trening więzienny", the prison-style workout Claude picked: 4 rounds of burpees, push-ups, squats, lunges and a plank), full burpees, a warning for more than 2 HIIT a week or HIIT the day before a long run, no proposals for HIIT. New in the player and editor: rounds. 11 new animations. The owner confirmed the same day: knee raises stay locked until phase 4.
+- 2026-11-30: first check after five days of use: all OK, nothing to tune yet.
 - 2026-11-25: second security review. Fixed: `Object.prototype` names (`constructor`, `toString`) passed `sanitize()` as ids, tracks and keys, so a crafted backup broke points and crashed Dziś and Tydzień; a quote in reps text broke the focus restore when accepting a proposal (invalid CSS selector); a backup import can delete (deletion markers, a newer history wipe), which the app and docs denied: the confirmation now counts what would be removed. No HTML injection found in the new screens.
