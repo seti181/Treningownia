@@ -82,9 +82,13 @@ ${list.map((ex, i) => card(ex, i, p.name + ' ' + p.chip)).join('\n')}
 // Ruchy z bloków treningowych (palce, siła, core, rozciąganie): osobna sekcja atlasu, nazwy i wskazówki z katalogu bloków.
 const BLOCKSJS = require(path.join(SRC, 'blocks.js'));
 const CORE = ['kolka-deska', 'kolka-kolana', 'deska', 'deska-bok', 'hollow', 'dead-bug'];
+const HIIT = ['pajacyk', 'przysiad', 'wykrok', 'wspinaczka', 'skip-a', 'burpee'];
+const BAR = m => /^dr-/.test(m.id);
 const MOVE_SECS = [
   { id: 'ruchy-palce', tape: 'P', chip: 'Palce', name: 'Palce · chwytotablica', meta: 'Rozgrzewka palców i zwisy na listwie', c: '--p3', has: m => m.t === 'palce' },
-  { id: 'ruchy-sila', tape: 'S', chip: 'Siła', name: 'Siła · pompki i kółka', meta: 'Pchanie i podpór, bez podciągania', c: '--accent', has: m => m.t === 'sila' && CORE.indexOf(m.id) < 0 },
+  { id: 'ruchy-sila', tape: 'S', chip: 'Siła', name: 'Siła · pompki i kółka', meta: 'Pchanie i podpór, bez podciągania', c: '--accent', has: m => m.t === 'sila' && CORE.indexOf(m.id) < 0 && HIIT.indexOf(m.id) < 0 && !BAR(m) },
+  { id: 'ruchy-drazek', tape: 'D', chip: 'Drążek', name: 'Drążek w futrynie', meta: 'Zwis od razu; unoszenie kolan od fazy 4, podciąganie po rehabilitacji', c: '--p4', has: BAR },
+  { id: 'ruchy-hiit', tape: 'H', chip: 'HIIT', name: 'HIIT i trening więzienny', meta: 'Bez sprzętu: przysiady, wykroki, burpee', c: '--accent', has: m => HIIT.indexOf(m.id) >= 0 },
   { id: 'ruchy-core', tape: 'C', chip: 'Core', name: 'Core · brzuch i plecy', meta: 'Deski, łódka, martwy robak, kółka', c: '--p4', has: m => CORE.indexOf(m.id) >= 0 },
   { id: 'ruchy-rozc', tape: 'R', chip: 'Rozciąganie', name: 'Rozciąganie', meta: 'Po biegu i pełne', c: '--p1', has: m => m.t === 'rozc' },
   { id: 'ruchy-bieg', tape: 'B', chip: 'Bieganie', name: 'Bieganie · odcinki', meta: 'Trucht, szybki bieg, marsz w odtwarzaczu biegu', c: '--p2', has: m => m.t === 'bieg' }

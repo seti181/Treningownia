@@ -707,9 +707,17 @@ function saveEditor() {
     if (!ed.items.length) { fail('items', '[data-act="ed-add-open"]'); return; }
     const gap = int(ed.gap, 0, 300);
     out.gap = gap == null ? 30 : gap;
+    // rundy: 1–10, przerwa między rundami 0–300 s
+    const rounds = ed.rounds == null || String(ed.rounds).trim() === '' ? 1 : int(ed.rounds, 1, 10);
+    const rr = ed.roundRest == null || String(ed.roundRest).trim() === '' ? 60 : int(ed.roundRest, 0, 300);
+    if (rounds == null || rr == null) { fail('rounds', rounds == null ? '#ed-rounds' : '#ed-roundRest'); return; }
+    if (rounds > 1) { out.rounds = rounds; out.roundRest = rr; }
+    if (ed.hiit) out.hiit = true;
     out.items = [];
     for (const it of ed.items) {
       const o = { ex: it.ex, kind: it.kind, note: (it.note || '').trim().slice(0, 80) };
+      // napisy i głos odtwarzacza („Pracuj”, „Marsz”) zostają przy edycji
+      ['lbl', 'restLbl', 'doneLbl', 'side'].forEach(f => { if (typeof it[f] === 'string' && it[f]) o[f] = it[f]; });
       if (it.kind === 'time') { o.sets = 1; o.dur = int(it.dur, 5, 7200); if (o.dur == null) { fail('num', '.ed-f[data-f="dur"]'); return; } }
       else {
         o.sets = int(it.sets, 1, 20); o.rest = int(it.rest, 0, 600);
@@ -898,7 +906,7 @@ document.addEventListener('input', e => {
       if (kp) kp.innerHTML = V.kgLine(state, ui.lg.d, String(ui.lg.f.kg).trim() === '' || !isFinite(v) ? null : (ui.lg.f.dir === 'add' ? v : -v));
     }
     if (fld === 'km' || fld === 'time') { const pc = $('lg-pace'); const km = BL.parseKm(ui.lg.f.km), sec = BL.parseTime(ui.lg.f.time); if (pc) pc.innerHTML = km && sec ? 'Tempo: <b>' + BL.pace(km, sec) + '</b>' : 'Tempo policzy się samo.'; }
-  } else if (ui.ed && /^ed-(name|note|min|km|gap)$/.test(n.id)) ui.ed[n.id.slice(3)] = n.value;
+  } else if (ui.ed && /^ed-(name|note|min|km|gap|rounds|roundRest)$/.test(n.id)) ui.ed[n.id.slice(3)] = n.value;
   else if (ui.pj && /^pj-(name|note|start)$/.test(n.id)) {
     ui.pj[n.id.slice(3)] = n.value;
     if (ui.pjErr) { ui.pjErr = ''; n.removeAttribute('aria-invalid'); const hh = $('pj-h'); if (hh) { hh.classList.remove('is-err'); hh.removeAttribute('role'); hh.textContent = ''; } }
@@ -1044,6 +1052,7 @@ function plural(n, one, few, many) {
   return d >= 2 && d <= 4 && (h < 12 || h > 14) ? few : many;
 }
 function doseWords(b) {
+  if (b.kind === 'time' && b.dur < 60) return b.dur + ' ' + plural(b.dur, 'sekunda', 'sekundy', 'sekund');
   if (b.kind === 'time') { const m = Math.round(b.dur / 60); return m + ' ' + plural(m, 'minuta', 'minuty', 'minut'); }
   const sets = b.sets + ' ' + plural(b.sets, 'seria', 'serie', 'serii');
   if (b.kind === 'hold') return sets + ' po ' + b.hold + ' ' + plural(b.hold, 'sekundzie', 'sekundy', 'sekund');
@@ -1157,7 +1166,7 @@ function upnextText(i) {
   if (!n) return '';
   if (n.k === 'done') return 'Dalej: koniec i ocena bólu';
   if (n.k === 'rest') return 'Dalej: przerwa ' + fmtLen(n.dur);
-  if (n.k === 'prep') return 'Dalej: ' + exOf(n.b.ex).name;
+  if (n.k === 'prep') return 'Dalej: ' + (n.r > 1 && n.ii === 0 ? 'runda ' + n.r + ', ' : '') + exOf(n.b.ex).name;
   if (n.b.kind === 'time') return 'Dalej: start, ' + fmtLen(n.dur);
   return 'Dalej: seria ' + n.set + ' z ' + n.sets + (n.b.kind === 'hold' ? ', ' + n.dur + ' s' : '');
 }
@@ -1185,10 +1194,13 @@ function enterStep(i, carry) {
     P.bi = s.bi;
     el.body.scrollTop = 0;
     el.name.textContent = ex.name;
-    el.ex.textContent = P.single ? 'Ćwiczenie z atlasu' : 'Ćwiczenie ' + (s.bi + 1) + ' z ' + P.session.blocks.length;
+    // runda jest w wierszu serii pod nazwą stanu (nagłówek musi się zmieścić na 320 px)
+    const nItems = P.session.blocks.length;
+    el.ex.textContent = P.single ? 'Ćwiczenie z atlasu' : 'Ćwiczenie ' + (s.ii + 1) + ' z ' + nItems;
     el.cues.innerHTML = '';
     ex.cues.slice(0, 3).forEach(c => { const li = document.createElement('li'); li.textContent = c; el.cues.appendChild(li); });
-    const nb = P.session.blocks[s.bi + 1];
+    // następne ćwiczenie: kolejne na liście albo pierwsze z następnej rundy
+    const nb = s.bi + 1 < nItems * (s.rounds || 1) ? P.session.blocks[(s.ii + 1) % nItems] : null;
     if (nb) {
       const ne = exOf(nb.ex);
       el.nxSvg.setAttribute('viewBox', stageView(ne));
@@ -1203,9 +1215,12 @@ function enterStep(i, carry) {
       el.nx.classList.add('is-last');
     }
   }
-  el.state.textContent = (kind === 'rest' ? s.b.restLbl : (s.k === 'work' ? s.b.lbl : '')) || LBL[kind];
-  el.set.hidden = s.b.kind === 'time';
-  el.set.textContent = s.b.kind === 'time' ? '' : 'Seria ' + (s.k === 'prep' ? 1 : s.k === 'rest' ? s.set + 1 : s.set) + ' z ' + s.b.sets;
+  const newRound = s.k === 'prep' && s.r > 1 && s.ii === 0;
+  el.state.textContent = newRound ? 'Przerwa' : (kind === 'rest' ? s.b.restLbl : (s.k === 'work' ? s.b.lbl : '')) || LBL[kind];
+  const setTxt = s.b.kind === 'time' || s.b.sets === 1 ? '' : 'Seria ' + (s.k === 'prep' ? 1 : s.k === 'rest' ? s.set + 1 : s.set) + ' z ' + s.b.sets;
+  const rTxt = s.rounds > 1 ? 'Runda ' + s.r + ' z ' + s.rounds : '';
+  el.set.textContent = rTxt && setTxt ? rTxt + ' · ' + setTxt : rTxt || setTxt;
+  el.set.hidden = !el.set.textContent;
   el.up.textContent = upnextText(i);
   let note = s.b.note || '';
   if (s.k === 'prep') note = PL.dose(s.b) + (s.b.note ? ' · ' + s.b.note : '');
@@ -1223,7 +1238,7 @@ function enterStep(i, carry) {
   let say = '';
   if (kind === 'prep') {
     beep('next');
-    say = (s.bi === 0 ? 'Zaczynamy. ' : 'Następne ćwiczenie: ') + ex.name.replace(' — ', ', ') + '. ' + doseWords(s.b) + (s.b.side ? '. ' + s.b.side : '') + '.';
+    say = (s.bi === 0 ? 'Zaczynamy. ' : newRound ? 'Przerwa. Potem runda ' + s.r + ' z ' + s.rounds + ': ' : 'Następne ćwiczenie: ') + ex.name.replace(' — ', ', ') + '. ' + doseWords(s.b) + (s.b.side ? '. ' + s.b.side : '') + '.';
     speak(say);
   } else if (kind === 'hold' || kind === 'time') {
     beep('go');
@@ -1481,7 +1496,7 @@ function openSheet() {
   P.sheetPaused = !P.paused;
   setPaused(true);
   const bi = P.steps[P.i].bi;
-  el.shD.textContent = P.single ? 'Ćwiczenie z atlasu się nie zapisuje.' : 'Zrobione ćwiczenia: ' + bi + ' z ' + P.session.blocks.length + '.' + (P.practice ? ' To próba, więc nic się nie zapisze.' : ' Przerwana sesja daje połowę punktów.');
+  el.shD.textContent = P.single ? 'Ćwiczenie z atlasu się nie zapisuje.' : 'Zrobione ćwiczenia: ' + bi + ' z ' + P.session.blocks.length * Math.max(1, P.session.rounds || 1) + '.' + (P.practice ? ' To próba, więc nic się nie zapisze.' : ' Przerwana sesja daje połowę punktów.');
   el.sheet.hidden = false;
   const r = el.sheet.querySelector('[data-pl="resume"]');
   if (r) r.focus();

@@ -23,6 +23,46 @@ rd.rehabDone = MON;
 check('after the owner ends rehab: pulling block unlocked, no shoulder note on climbing', BL.allBlocks(rd).some(b => b.id === 'sila-podciaganie') && BL.climbNote(rd) === '');
 check('rehabDone survives sanitize', S.sanitize(JSON.parse(JSON.stringify(rd)), MON).rehabDone === MON);
 
+// drążek, HIIT i rundy (owner, 30.11.2026)
+const xPh = PL.defaults(MON);
+const xHas = (st2, id) => BL.allBlocks(st2).some(b => b.id === id);
+check('bar: straight-arm hang block available while rehab is on', xHas(xPh, 'drazek-zwis') && BL.BUILTIN.find(b => b.id === 'drazek-zwis').items.every(i => !/kolana|nogi|podciag|podchwyt/.test(i.ex)));
+xPh.phase = 3;
+check('bar: knee raises (active hang) hidden before rehab phase 4, pull-ups hidden', !xHas(xPh, 'drazek-brzuch') && !xHas(xPh, 'drazek-sila'));
+xPh.phase = 4;
+check('bar: knee raises unlocked in rehab phase 4, pull-ups still hidden', xHas(xPh, 'drazek-brzuch') && !xHas(xPh, 'drazek-sila'));
+xPh.phase = 1; xPh.rehabDone = MON;
+check('bar: after rehab everything on the bar is unlocked', xHas(xPh, 'drazek-brzuch') && xHas(xPh, 'drazek-sila'));
+const xOb = BL.getBlock(xPh, 'hiit-obwod'), xObs = BL.sessionOf(xOb, 'k'), xObSteps = PL.steps(xObs);
+check('rounds: circuit runs 3 × 5 exercises with 60 s between rounds', xObSteps.filter(x => x.k === 'work').length === 15 && xObSteps.filter(x => x.k === 'prep' && x.ii === 0 && x.r > 1).every(x => x.dur === 60)
+  && xObSteps.filter(x => x.k === 'prep' && x.ii > 0).every(x => x.dur === 20) && xObSteps.filter(x => x.k === 'prep').length === 15);
+check('rounds: block time counts every round', BL.blockSeconds(xOb) === 10 + 3 * (5 * 40 + 4 * 20) + 2 * 60, String(BL.blockSeconds(xOb)));
+check('rounds: a block without rounds runs once', PL.steps(BL.sessionOf(BL.getBlock(xPh, 'sila-core'), 'k')).filter(x => x.k === 'work').length === 3 + 4 + 3 + 3);
+const xTb = BL.getBlock(xPh, 'hiit-tabata');
+check('Tabata: 4 exercises × 8 × 20 s work, 10 s rest', xTb.items.slice(1).every(i => i.kind === 'hold' && i.sets === 8 && i.hold === 20 && i.rest === 10 && i.lbl === 'Pracuj'));
+check('HIIT blocks are marked, pull-up bar and other strength blocks are not', BL.isHiit(xPh, 'hiit-tabata') && BL.isHiit(xPh, 'hiit-obwod') && BL.isHiit(xPh, 'wiezienny') && !BL.isHiit(xPh, 'sila-core') && !BL.isHiit(xPh, 'drazek-zwis'));
+// ostrzeżenia: Friday is the long run in the default week
+const xHw = PL.defaults(MON);
+check('HIIT notes: none in the default week', BL.hiitNotes(xHw, MON).length === 0);
+BL.addItem(xHw, '2026-11-26', 'hiit-tabata', at(500));
+check('HIIT notes: a HIIT on Thursday before Friday\'s long run is flagged', (() => { const n = BL.hiitNotes(xHw, MON); return n.length === 1 && n[0].kind === 'day' && n[0].d === '2026-11-26' && /w czwartek HIIT/i.test(n[0].text); })(), JSON.stringify(BL.hiitNotes(xHw, MON)));
+BL.addItem(xHw, MON, 'hiit-obwod', at(501)); BL.addItem(xHw, '2026-11-25', 'wiezienny', at(502));
+check('HIIT notes: a third HIIT in a week is flagged', BL.hiitNotes(xHw, MON)[0].kind === 'week' && BL.hiitNotes(xHw, MON)[0].n === 3);
+const xWedK = BL.dayItems(xHw, '2026-11-25').find(x => x.b === 'wiezienny').k;
+BL.skipItem(xHw, '2026-11-25', xWedK, true, at(503));
+check('HIIT notes: a skipped HIIT does not count', !BL.hiitNotes(xHw, MON).some(n => n.kind === 'week'));
+// HIIT bez propozycji zwiększeń
+const xHp = PL.defaults(MON);
+['2026-11-24', '2026-11-26'].forEach((d, i) => BL.logBlock(xHp, d, 'h' + i, BL.getBlock(xHp, 'hiit-tabata'), { rpe: 5, pain: 0 }, at(600 + i)));
+check('HIIT: no progression proposals', !BL.proposals(xHp, '2026-11-27').some(p => p.block === 'hiit-tabata'));
+// rundy i HIIT przechodzą przez sanitize; zły zakres znika
+const xCs = S.sanitize({ blocks: { u1: { id: 'u1', name: 'Mój obwód', kind: 'timed', t: 'sila', hiit: true, rounds: 4, roundRest: 45, gap: 15, items: [{ ex: 'przysiad', kind: 'time', dur: 30, lbl: 'Pracuj' }], at: 1 },
+  u2: { id: 'u2', name: 'Zły', kind: 'timed', t: 'sila', hiit: 'tak', rounds: 99, items: [{ ex: 'przysiad', kind: 'time', dur: 30 }], at: 1 } } }, MON);
+check('sanitize: rounds, round rest and the HIIT mark survive; bad values are dropped', xCs.blocks.u1.rounds === 4 && xCs.blocks.u1.roundRest === 45 && xCs.blocks.u1.hiit === true && xCs.blocks.u1.items[0].lbl === 'Pracuj'
+  && !('rounds' in xCs.blocks.u2) && !('hiit' in xCs.blocks.u2));
+const xMA = S.sanitize({ updated: 1 }, MON), xMB = S.sanitize({ updated: 2, blocks: { u1: xCs.blocks.u1 } }, MON);
+check('merge: a block with rounds comes over from the other device whole', S.merge(xMA, xMB).blocks.u1.rounds === 4 && S.canon(S.merge(xMA, xMB)) === S.canon(S.merge(xMB, xMA)));
+
 // przeniesienie, pominięcie, dodanie, usunięcie
 BL.moveItem(st, '2026-11-24', 'p0-palce-20', '2026-11-25', at(1));
 check('move: gone from Tuesday, added to Wednesday', names(st, '2026-11-24') === 'wspinanie' && names(st, '2026-11-25') === 'bieg-spokojny,rozc-bieg,palce-20');

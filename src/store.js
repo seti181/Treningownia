@@ -45,6 +45,8 @@ function cleanBlock(id, b) {
   }
   if (b.kind === 'run' && BL.ZONES && (own(BL.ZONES, b.zone) || b.zone === 'test')) o.zone = b.zone;
   if (b.after === 'test') o.after = 'test';
+  if (o.items && num(b.rounds, 2, 10)) { o.rounds = Math.round(b.rounds); o.roundRest = num(b.roundRest, 0, 300) ? Math.round(b.roundRest) : 60; }
+  if (b.hiit === true) o.hiit = true;
   return o;
 }
 function cleanEntry(e) {

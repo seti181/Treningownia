@@ -1084,6 +1084,134 @@ MOVES.push(
   { id: 'bieg-szybko', dose: 'Według bloku', load: 'Mocno, ale równo', cam: { az: 12, el: 8 }, path: false, seq: runCycle(1.15, 1), rep: 0 },
   { id: 'marsz', dose: 'Według bloku', load: 'Spokojny oddech', cam: { az: 12, el: 8 }, path: false, seq: walk({}), rep: 0 }
 );
+// ---------- drążek w futrynie (drążek na 212 cm) ----------
+const DBY = 212;
+const DOOR = [
+  { t: 'box', c: [52, 107, -6], h: [4, 107, 8], k: 'wall' }, { t: 'box', c: [-52, 107, -6], h: [4, 107, 8], k: 'wall' },
+  { t: 'box', c: [0, 218, -6], h: [56, 4, 8], k: 'wall' },
+  { t: 'bar', a: [-48, DBY, 0], b: [48, DBY, 0] }
+];
+const KNEES_BACK = { l: { a: [0.03, -1, 0.08], b: [0.02, -0.35, -0.94] }, f: [0.1, -0.6, -0.8] };
+// zwis: wysokość bioder, łopatki, nogi (l: lewa noga, prawa lustrzanie), rozstaw dłoni, kierunek łokci, pochylenie
+const DB = (rootY, sc, legs, hx, armPole, pitch, rootZ) => {
+  const ap = armPole || [1, 0, 0.2];
+  return P({
+    root: [0, rootY, rootZ || 0], pitch: pitch || 0, scap: { l: sc, r: sc }, head: [0, 1, 0.08],
+    lA: { ik: [hx || 24, DBY, 0], pole: ap }, rA: { ik: [-(hx || 24), DBY, 0], pole: [-ap[0], ap[1], ap[2]] },
+    lL: legs.l, rL: legs.l.ik ? { ik: mirror(legs.l.ik), pole: mirror(legs.l.pole) } : flip(legs.l), lF: legs.f, rF: mirror(legs.f)
+  });
+};
+const D_PAS = DB(97, [6, 1], KNEES_BACK), D_ACT = DB(105, [-3, -1], KNEES_BACK);
+const pullSeq = (hx, pole) => [
+  { p: DB(105, [-3, -1], KNEES_BACK, hx, pole), h: 0.4 },
+  { p: DB(152, [-2, -2], KNEES_BACK, hx, pole), m: 1.1, h: 0.3, glow: 1 },
+  { p: DB(105, [-3, -1], KNEES_BACK, hx, pole), m: 1.4, h: 0.3 }
+];
+
+// ---------- HIIT i trening więzienny ----------
+const SQ = (rootY, rootZ, pitch, arms) => P({
+  root: [0, rootY, rootZ], pitch, head: [0, 1, 0.3],
+  lA: arms, rA: flip(arms),
+  lL: { ik: [12, 5, 4], pole: [0.25, 0, 1] }, rL: { ik: [-12, 5, 4], pole: [-0.25, 0, 1] },
+  lF: [0.2, 0, 1], rF: [-0.2, 0, 1]
+});
+const SQ_DOWN = SQ(56, -16, 38, straight([0.12, 0.05, 1]));
+const STAND_SQ = SQ(89, 0, 0, { a: [0.14, -1, 0.02], b: [0.1, -1, 0.12] });
+const JJ = (open) => P({
+  root: [0, open ? 87 : 90, 0],
+  lA: open ? straight([0.45, 0.9, 0.05]) : { a: [0.12, -1, 0.02], b: [0.1, -1, 0.08] },
+  rA: open ? straight([-0.45, 0.9, 0.05]) : { a: [-0.12, -1, 0.02], b: [-0.1, -1, 0.08] },
+  lL: straight(open ? [0.3, -0.95, 0] : [0.03, -1, 0]), rL: straight(open ? [-0.3, -0.95, 0] : [-0.03, -1, 0]),
+  lF: [0.25, -0.15, 1], rF: [-0.25, -0.15, 1]
+});
+// wykrok: s = 1 lewa noga z przodu
+const LUNGE = (s) => {
+  const front = { ik: [10 * s, 6, 46], pole: [0, 0.4, 1] }, back = { ik: [-10 * s, 7, -46], pole: [0, -1, 0.35] };
+  return P({ root: [0, 52, 2], head: [0, 1, 0.05], lA: { a: [0.18, -1, 0], b: [0.1, -1, 0.1] }, rA: { a: [-0.18, -1, 0], b: [-0.1, -1, 0.1] },
+    lL: s > 0 ? front : back, rL: s > 0 ? back : front,
+    lF: s > 0 ? [0.08, 0, 1] : [0.05, 0.3, -1], rF: s > 0 ? [-0.05, 0.3, -1] : [-0.08, 0, 1] });
+};
+// podpór przodem z nogami przez IK (żeby płynnie przechodzić w przysiad i z powrotem); kolano: 1 lewe pod klatką, -1 prawe
+const PLANK_IK = (kneeIn) => {
+  const p = plank(62);
+  const leg = (x, inn) => (inn ? { ik: [x, 12, -28], pole: [0, -0.7, 1] } : { ik: [x, 9, -87], pole: [0, 1, 0] });
+  p.lL = leg(9, kneeIn === 1); p.rL = leg(-9, kneeIn === -1);
+  p.lF = kneeIn === 1 ? [0.05, -0.5, 0.85] : [0.05, -0.92, 0.39]; p.rF = kneeIn === -1 ? [-0.05, -0.5, 0.85] : [-0.05, -0.92, 0.39];
+  return p;
+};
+const PL_UP = PLANK_IK(0), PL_DN = (() => { const p = plank(23); p.lL = PL_UP.lL; p.rL = PL_UP.rL; p.lF = PL_UP.lF; p.rF = PL_UP.rF; return p; })();
+const CROUCH = P({
+  root: [0, 46, -4], pitch: 68, head: [0, 1, 0.5],
+  lA: { ik: [25, 4.5, 44], pole: [0.55, 0.15, -1] }, rA: { ik: [-25, 4.5, 44], pole: [-0.55, 0.15, -1] },
+  lL: { ik: [11, 5, 2], pole: [0.2, 0.1, 1] }, rL: { ik: [-11, 5, 2], pole: [-0.2, 0.1, 1] },
+  lF: [0.15, 0, 1], rF: [-0.15, 0, 1]
+});
+const JUMP = P({ root: [0, 100, 0], head: [0, 1, 0.1], lA: straight([0.2, 0.97, 0.1]), rA: straight([-0.2, 0.97, 0.1]),
+  lL: straight([0.03, -1, 0.02]), rL: straight([-0.03, -1, 0.02]), lF: [0.1, -0.75, 0.65], rF: [-0.1, -0.75, 0.65] });
+// wysokie kolana: s = 1 lewe kolano w górze
+const KNEE_UP = (s) => {
+  const up = { a: [0.04 * s, 0.05, 1], b: [0.02 * s, -1, 0.08] };
+  const armF = { a: [0.12, -0.75, 0.6], b: [0.1, 0.6, 0.8] }, armB = { a: [0.12, -0.85, -0.5], b: [0.1, -0.3, 0.95] };
+  return P({ root: [0, 91, 0], pitch: 3, head: [0, 1, 0.05],
+    lL: s > 0 ? up : straight([0.03, -1, 0]), rL: s > 0 ? straight([-0.03, -1, 0]) : flip(up),
+    lF: s > 0 ? [0.1, -0.6, 0.8] : [0.1, -0.2, 1], rF: s > 0 ? [-0.1, -0.2, 1] : [-0.1, -0.6, 0.8],
+    lA: s > 0 ? armB : armF, rA: s > 0 ? flip(armF) : flip(armB) });
+};
+MOVES.push(
+  {
+    id: 'dr-zwis', dose: '4 × 15 s', load: 'Masa ciała · ręce proste',
+    cam: { az: 25, el: 8 },
+    props: [...DOOR, { t: 'box', c: [0, 22, -34], h: [20, 22, 15] }],
+    seq: [
+      { p: DB(97, [6, 1], { l: { ik: [10, 44, -30], pole: [0.1, 0, 1] }, f: [0.15, 0, 1] }, 24, null, 0, -6), h: 0.8 },
+      { p: D_PAS, m: 0.9, h: 2.6, badge: 'TRZYMAJ' },
+      { p: DB(97, [6, 1], { l: { ik: [10, 44, -30], pole: [0.1, 0, 1] }, f: [0.15, 0, 1] }, 24, null, 0, -6), m: 0.9, h: 0.5 }
+    ]
+  },
+  {
+    id: 'dr-kolana', dose: '3 × 6–8', load: 'Masa ciała · aktywny zwis',
+    cam: { az: 60, el: 8 },
+    props: [...DOOR, { t: 'glow', at: 'core', r: 16 }],
+    seq: [
+      { p: D_ACT, h: 0.4 },
+      { p: DB(104, [-3, -1], { l: { a: [0.05, 0.12, 1], b: [0.02, -1, 0.15] }, f: [0.1, -0.5, 0.85] }, 24, null, -8, 3), m: 1.0, h: 0.35, glow: 1 },
+      { p: D_ACT, m: 1.3, h: 0.3 }
+    ]
+  },
+  {
+    id: 'dr-nogi', dose: '3 × 5', load: 'Masa ciała · aktywny zwis',
+    cam: { az: 60, el: 8 },
+    props: [...DOOR, { t: 'glow', at: 'core', r: 16 }],
+    seq: [
+      { p: DB(105, [-3, -1], { l: straight([0.03, -1, 0.04]), f: [0.1, -0.7, 0.7] }), h: 0.4 },
+      { p: DB(103, [-3, -1], { l: straight([0.03, 0.02, 1]), f: [0.1, 0.7, 0.7] }, 24, null, -14, 6), m: 1.2, h: 0.35, glow: 1 },
+      { p: DB(105, [-3, -1], { l: straight([0.03, -1, 0.04]), f: [0.1, -0.7, 0.7] }), m: 1.4, h: 0.3 }
+    ]
+  },
+  { id: 'dr-podciaganie', dose: '4 × 3–5', load: 'Masa ciała', cam: { az: 25, el: 8 }, props: [...DOOR, { t: 'glow', at: 'lLat' }], seq: pullSeq(30, [1, -0.5, 0.3]) },
+  { id: 'dr-podchwyt', dose: '3 × 3–5', load: 'Masa ciała', cam: { az: 35, el: 8 }, props: [...DOOR, { t: 'glow', at: 'lLat' }], seq: pullSeq(19, [0.35, -0.5, 1]) },
+  { id: 'przysiad', dose: '3 × 15', load: 'Masa ciała', cam: { az: 28, el: 8 }, seq: [{ p: STAND_SQ, h: 0.3 }, { p: SQ_DOWN, m: 1.0, h: 0.15 }, { p: STAND_SQ, m: 0.9, h: 0.2 }] },
+  { id: 'pajacyk', dose: '1–3 min', load: 'Masa ciała', cam: { az: 80, el: 6 }, path: false, seq: [{ p: JJ(false), m: 0.28, h: 0.05 }, { p: JJ(true), m: 0.28, h: 0.05 }], rep: 1 },
+  {
+    id: 'wykrok', dose: '3 × 20', load: 'Masa ciała · na zmianę nogi', cam: { az: 22, el: 8 }, path: false,
+    seq: [{ p: STAND_SQ, h: 0.2 }, { p: LUNGE(1), m: 0.9, h: 0.15 }, { p: STAND_SQ, m: 0.8, h: 0.2 }, { p: LUNGE(-1), m: 0.9, h: 0.15 }, { p: STAND_SQ, m: 0.8, h: 0.2 }], rep: 1
+  },
+  {
+    id: 'wspinaczka', dose: '8 × 20 s', load: 'Masa ciała', cam: { az: 15, el: 14 }, shadow: false, path: false,
+    props: [MAT_PU, { t: 'glow', at: 'core', r: 16 }],
+    seq: [{ p: PLANK_IK(1), m: 0.3, h: 0.05, glow: 1 }, { p: PLANK_IK(-1), m: 0.3, h: 0.05, glow: 1 }], rep: 0
+  },
+  {
+    id: 'burpee', dose: '8 × 20 s', load: 'Masa ciała', cam: { az: 18, el: 10 }, path: false,
+    props: [MAT_PU],
+    seq: [
+      { p: STAND_SQ, h: 0.2 }, { p: CROUCH, m: 0.55, h: 0.05 }, { p: PL_UP, m: 0.45, h: 0.05 }, { p: PL_DN, m: 0.6, h: 0.05 },
+      { p: PL_UP, m: 0.55, h: 0.05 }, { p: CROUCH, m: 0.45, h: 0.05 }, { p: JUMP, m: 0.4, h: 0.05 }, { p: STAND_SQ, m: 0.35, h: 0.2 }
+    ],
+    rep: 2
+  },
+  { id: 'skip-a', dose: '8 × 20 s', load: 'Masa ciała', cam: { az: 25, el: 6 }, path: false, seq: [{ p: KNEE_UP(1), m: 0.26, h: 0.02 }, { p: KNEE_UP(-1), m: 0.26, h: 0.02 }], rep: 0 }
+);
 const zw15 = Object.assign({}, MOVES[1], { id: 'zwis-15' });
 delete zw15._tl; delete zw15._vb;
 MOVES.splice(2, 0, zw15);

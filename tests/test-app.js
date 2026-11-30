@@ -125,7 +125,7 @@ async function open(browser, o) {
     await page.fill('#atlas-q', 'qqq'); await page.clock.runFor(300);
     check('4 no results: message', /Brak ćwiczeń/.test(await page.textContent('#atlas-empty')) && (await page.isVisible('#atlas-empty')));
     await page.click('#atlas-x'); await page.clock.runFor(100);
-    check('4 clear: everything back, 10 category chips', (await shown()).length > 50 && (await page.locator('#tab-atlas .chips li:not([hidden])').count()) === 10);
+    check('4 clear: everything back, 12 category chips', (await shown()).length > 50 && (await page.locator('#tab-atlas .chips li:not([hidden])').count()) === 12);
     await page.click('[data-ex="kolka-z-nogami"]'); await page.clock.runFor(1500);
     check('4 single exercise from the atlas opens the player', (await page.textContent('#pl-ex')) === 'Ćwiczenie z atlasu' && /Podciąganie na kółkach/.test(await page.textContent('#pl-name')));
     await page.screenshot({ path: OUT + 'v2-30-single.png' });

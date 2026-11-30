@@ -534,6 +534,8 @@ fieldset.fld > legend { padding: 0; margin-bottom: 6px; font-size: 12.5px; lette
 .lib-i { padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; border-left: 4px solid var(--c); min-width: 0; }
 .lib-top { display: flex; align-items: center; gap: 10px; }
 .lib-sum { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.4; }
+.lib-later { margin-top: 10px; }
+.wk-warn { margin-bottom: 10px; }
 .lib-i .confirm { margin: 0; }
 .lib-new { margin-top: 22px; max-width: 780px; }
 

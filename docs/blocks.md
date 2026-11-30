@@ -74,8 +74,17 @@ Code: `src/blocks.js` (logic, `window.BLOCKS`), `src/blocks-views.js` (screens, 
 ## After rehab (`rehabDone`)
 
 - Rehabilitacja barku page → "Koniec rehabilitacji" (with a confirmation; can be undone). Sets `rehabDone` (date, synced by `rehabDoneAt`) and moves the rehab to phase 5 (maintenance).
-- Effects: blocks with `afterRehab` appear (the built-in "Podciąganie": active hang 3 × 10 s, pull-ups 4 × 3–5, ring rows 3 × 8–10, doses from the rehab plan's last phase); the climbing card loses the shoulder reminder (`climbNote`); Dziś and Tydzień show only the maintenance sessions, not the light days.
+- Effects: blocks with `afterRehab` appear (the built-in "Podciąganie": active hang 3 × 10 s, pull-ups 4 × 3–5, ring rows 3 × 8–10, doses from the rehab plan's last phase; "Drążek: podciąganie" on the door-frame bar: overhand 4 × 3–5, underhand 3 × 3–5, hanging leg raises 3 × 5); the climbing card loses the shoulder reminder (`climbNote`); Dziś and Tydzień show only the maintenance sessions, not the light days.
 - While rehab is on, `afterRehab` blocks are hidden everywhere (library, pickers, pattern editor).
+- `fromPhase: n` unlocks a block from rehab phase n (or after rehab): "Drążek: brzuch" (hanging knee raises need an active hang, which the rehab plan brings in phase 4). Before that the library names it under Siła ("Od fazy 4 rehabilitacji: …"). The owner said on 30 November 2026 that only a full pull-up still hurts; the gate follows the rehab plan until they say otherwise.
+
+## Pull-up bar, HIIT and rounds (owner, 30 November 2026)
+
+- **Door-frame bar** (`dr-*` exercises, bar at 212 cm in the animations): "Drążek: zwis" any time (straight-arm hang 4 × 15 s, hollow 3 × 20 s), "Drążek: brzuch" from rehab phase 4 (hang 2 × 15 s, knee raises 3 × 6–8, hollow), "Drążek: podciąganie" after rehab.
+- **HIIT** (track Siła, +12 pkt like any strength block, `hiit: true`): "HIIT: Tabata" (3 min jumping jacks, then squats, mountain climbers, lunges, burpees, each 8 × 20 s work / 10 s rest, 1 min between), "HIIT: obwód" (3 rounds of 5 × 40 s work / 20 s rest, 1 min between rounds), "Trening więzienny" (4 rounds: 5 burpees, 8 push-ups, 15 squats, 20 lunges, 30 s plank; 1 min between rounds). Burpees are the full version (owner).
+- **HIIT limit:** at most `HIIT_MAX` = 2 a week, and not the day before a long run (a run block of 50+ min) or the 5 km test. `BLOCKS.hiitNotes(st, monday)` returns the warnings (skipped items don't count); Tydzień shows them under the week summary and Dziś on the HIIT card. Only a warning: nothing moves by itself.
+- HIIT blocks get no progression proposals.
+- **Rounds:** a timed block may have `rounds` (2–10) and `roundRest` (0–300 s): the player runs the whole list that many times (`PL.steps` repeats it, each step carries `ii` item, `r` round, `rounds`; `bi` stays unique per step so "Pomiń to ćwiczenie" skips one exercise in one round). The player shows "Runda 2 z 3" next to the state and "Przerwa" between rounds. The editor has "Rundy" and "Przerwa między rundami (s)"; saving keeps the HIIT mark and the item labels (`lbl` "Pracuj", `restLbl`).
 
 ## Levels: climbing and running (`progress().climb`, `progress().run`)
 
@@ -130,10 +139,11 @@ A timed block's items have the rehab session shape (`hold`, `reps`, `time`; docs
 
 `BLOCKS.CAT` holds the block exercises (name, track, three cues). Each has an animation in the engine, `ATLAS.MOVES` in core.js (dose and load for the atlas card, camera, props, key poses); `CAT[id]` is that same object with the name, cues and track added, so the player, the atlas cards and "Ćwicz z zegarem" all use it. An exercise without an entry in `MOVES` falls back to `plain` (the player draws a simple stage with the track's icon). tests/test-blocks-logic.js checks that every block exercise has an animation and renders with a finite frame.
 
-- Moves: finger warm-up; hangboard hang (20 and 15 mm, feet on a chair, shoulders active); push-up; ring support hold; ring push-up; ring plank; knee tucks with feet in rings; plank; side plank (right forearm, left hand on the hip); hollow hold; dead bug; calf, hamstring, quad, hip-flexor and glute stretches; child's pose.
+- Moves: finger warm-up; hangboard hang (20 and 15 mm, feet on a chair, shoulders active); push-up; ring support hold; ring push-up; ring plank; knee tucks with feet in rings; plank; side plank (right forearm, left hand on the hip); hollow hold; dead bug; calf, hamstring, quad, hip-flexor and glute stretches; child's pose; on the door-frame bar: hang, knee raise, leg raise, overhand and underhand pull-up; squat, jumping jacks, lunge, mountain climbers, burpee, high knees (skip A).
+- Helpers for these: `DOOR` (frame and bar), `DB` (hang pose), `SQ`, `JJ`, `LUNGE`, `PLANK_IK` (plank with IK legs, so it blends into a crouch), `CROUCH`, `JUMP`, `KNEE_UP`.
 - New engine pieces: the `footrings` prop (rings around the ankles, straps up to an anchor), and the anchor points `lFt`, `rFt` (ankles) and `core` (mid-torso, for the glow).
 - Helpers next to the moves: `HG` (hangboard pose), `RS` (ring support), `fplank` (forearm plank), `BACK` (lying on the back, head towards −z).
-- The Atlas shows them in five categories after the rehab phases: Palce (`#ruchy-palce`), Siła (`#ruchy-sila`), Core (`#ruchy-core`), Rozciąganie (`#ruchy-rozc`), Bieganie (`#ruchy-bieg`); the old `#bloki-ruchy` link opens Palce.
+- The Atlas shows them in seven categories after the rehab phases: Palce (`#ruchy-palce`), Siła (`#ruchy-sila`), Drążek (`#ruchy-drazek`), HIIT (`#ruchy-hiit`), Core (`#ruchy-core`), Rozciąganie (`#ruchy-rozc`), Bieganie (`#ruchy-bieg`); the old `#bloki-ruchy` link opens Palce. The lists are in tools/build.js (`CORE`, `HIIT`, `BAR`).
 - To tune a pose: `npm run sheet -- kolka-kolana,deska-bok` renders three frames (start, middle, hold) of any rehab or block exercise to shots/sheetN.svg.
 
 ## Starter library (`BUILTIN`, conservative, confirmed by the owner on 24 November 2026)
@@ -146,7 +156,7 @@ A timed block's items have the rehab session shape (`hold`, `reps`, `time`; docs
 - Core: plank, side plank, hollow hold, dead bug.
 - Rozciąganie po biegu (about 7 min) and Rozciąganie pełne (about 13 min, with the armpit stretch from the rehab).
 
-No pull-ups, ring rows or hanging pulls in any block: those stay inside the rehab plan until the owner says rehab is done. tests/test-blocks-logic.js checks this.
+No pull-ups, ring rows or hanging pulls in any block: those stay inside the rehab plan until the owner says rehab is done. tests/test-blocks-logic.js checks this. Later additions (pull-up bar, HIIT): see "Pull-up bar, HIIT and rounds".
 
 Default week (`DEFAULT_WEEK`, 0 = Sunday): Pn bieg spokojny + rozciąganie, Wt palce + wspinanie, Śr przebieżki + rozciąganie, Cz wspinanie, Pt długi bieg + rozciąganie, So pompki + kółka + rozciąganie pełne, Nd wspinanie.
 
@@ -158,7 +168,7 @@ projects: { <id>: { id, name, grade, start, place?, note?, at } | { del: true, a
 week:   null | { 0..6: [blockId, …] }, weekAt   // null = DEFAULT_WEEK
 days:   { 'YYYY-MM-DD': { items: [ { k, b, skip? } ], at } }   // a changed day replaces the pattern for that date
 blog:   { 'YYYY-MM-DD': { <k>: entry | { del: true, at } } }
-block = { id, name, kind, t, min, km?, note, gap?, items?, at }
+block = { id, name, kind, t, min, km?, note, gap?, items?, rounds?: 2..10, roundRest?: 0..300, hiit?: true, at }
 entry = { b, t, kind, name, done: true, at, dur?, km?, sec?, rpe?, pain?, grade?, routes?, rl?: [ { g: grade, s: 'os' | 'fl' | 'rp' | 'pr', p?: projectId } ], place?, kg?: -100..60, mm?: 20 | 15, note?, partial? }
 hold item in a block: … kg? (target load set by an accepted proposal)
 ```
@@ -174,7 +184,7 @@ hold item in a block: … kg? (target load set by an accepted proposal)
 - **Tydzień:** the planner, Monday to Sunday with ‹ › for other weeks; the week's runs, climbs, km and the full-week bonus. Each day: the rehab line (automatic), the blocks with a "⋯" menu (start or log, move to another day of that week or a week later, skip or restore, remove), "Dodaj blok".
 - **Wpis** (page, opened from Dziś, Tydzień or Dziennik; the tab it came from stays selected): the form for one block entry. "Dodaj trening spoza planu" in Dziennik opens it with a day and a block to choose.
 - **Więcej → Bloki treningowe:** "Mój tydzień" (remove and add blocks per weekday, back to the start week) and the library by track (edit, copy, delete own, back to the start version, new block).
-- **Blok** (editor page): name, track, how it's logged, description; minutes and target km for untimed blocks; for timed blocks the gap between exercises and the exercises (type, sets, seconds or reps, rest, notes; reorder, remove, add from the catalogue).
+- **Blok** (editor page): name, track, how it's logged, description; minutes and target km for untimed blocks; for timed blocks the gap between exercises, rounds and the rest between them, and the exercises (type, sets, seconds or reps, rest, notes; reorder, remove, add from the catalogue).
 - **Dziennik:** block entries with their details and points, the full-week bonus, a link back into each entry.
 - **Postęp:** "Droga do 7c", this week's runs, climbs, km and the bonus, total km, climbs and full weeks; the points table lists the blocks.
 

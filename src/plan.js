@@ -242,14 +242,18 @@ function actSetStage(st, phase, day, today, rung) {
 }
 
 // ---------- kroki odtwarzacza ----------
+// Rundy (obwód): cała lista ćwiczeń powtarza się rounds razy, między rundami przerwa roundRest.
+// bi = kolejne miejsce w sesji (ćwiczenie w rundzie), ii = numer ćwiczenia na liście, r = runda.
+const roundsOf = session => Math.max(1, Math.min(10, session.rounds || 1));
 function steps(session) {
-  const out = [];
-  session.blocks.forEach((b, bi) => {
-    out.push({ k: 'prep', b, bi, dur: bi === 0 ? 10 : session.gap });
-    if (b.kind === 'time') out.push({ k: 'work', b, bi, set: 1, sets: 1, dur: b.dur });
+  const out = [], R = roundsOf(session), n = session.blocks.length;
+  for (let r = 1; r <= R; r++) session.blocks.forEach((b, ii) => {
+    const bi = (r - 1) * n + ii, base = { b, bi, ii, r, rounds: R };
+    out.push(Object.assign({ k: 'prep', dur: bi === 0 ? 10 : ii === 0 ? session.roundRest || 0 : session.gap }, base));
+    if (b.kind === 'time') out.push(Object.assign({ k: 'work', set: 1, sets: 1, dur: b.dur }, base));
     else for (let s = 1; s <= b.sets; s++) {
-      out.push({ k: 'work', b, bi, set: s, sets: b.sets, dur: b.kind === 'hold' ? b.hold : null });
-      if (s < b.sets) out.push({ k: 'rest', b, bi, set: s, sets: b.sets, dur: b.rest });
+      out.push(Object.assign({ k: 'work', set: s, sets: b.sets, dur: b.kind === 'hold' ? b.hold : null }, base));
+      if (s < b.sets) out.push(Object.assign({ k: 'rest', set: s, sets: b.sets, dur: b.rest }, base));
     }
   });
   out.push({ k: 'done' });
@@ -267,8 +271,12 @@ function blockSec(b) {
   if (b.kind === 'hold') return b.sets * b.hold + (b.sets - 1) * b.rest;
   return b.sets * repSec(b) + (b.sets - 1) * b.rest;
 }
-function seconds(session) { return 10 + session.blocks.reduce((t, b, i) => t + (i ? session.gap : 0) + blockSec(b), 0); }
+function seconds(session) {
+  const R = roundsOf(session), one = session.blocks.reduce((t, b, i) => t + (i ? session.gap : 0) + blockSec(b), 0);
+  return 10 + R * one + (R - 1) * (session.roundRest || 0);
+}
 function dose(b) {
+  if (b.kind === 'time' && b.dur < 60) return b.dur + ' s';
   if (b.kind === 'time') return (b.dur % 60 ? (b.dur / 60).toFixed(1).replace('.', ',') : b.dur / 60) + ' min';
   if (b.kind === 'hold') return b.sets + ' × ' + b.hold + ' s';
   return b.sets + ' × ' + b.reps;

@@ -308,6 +308,42 @@ async function open(b, o) {
     await o.page.screenshot({ path: OUT + 'b-2x-' + name + '-editor.png', fullPage: true });
     await o.ctx.close();
   }
+
+  // 13) HIIT i drążek: trzy HIIT w tygodniu (ostrzeżenie), obwód w rundach w odtwarzaczu, edytor z rundami, biblioteka
+  {
+    const seed = { v: 3, epoch: 0, start: '2026-11-01', phase: 1, phaseStart: '2026-11-01', updated: 10, days: {
+      '2026-11-23': { items: [{ k: 'a1', b: 'wiezienny' }], at: 5 }, '2026-11-24': { items: [{ k: 'a2', b: 'hiit-obwod' }], at: 5 }, '2026-11-25': { items: [{ k: 'a3', b: 'hiit-tabata' }], at: 5 } } };
+    const o = await open(b, { seed });
+    const pg = o.page, t = async q => ((await pg.textContent(q)) || '').replace(/\s+/g, ' ').trim();
+    const sv = () => pg.evaluate(k => JSON.parse(localStorage.getItem(k) || 'null'), KEY);
+    ok('13 Dziś: the circuit card warns about a third HIIT this week', /HIIT w tym tygodniu: 3 razy/.test(await t('#dzis-in .blk >> nth=0')) && /3 rundy:/.test(await t('#dzis-in .blk >> nth=0')), await t('#dzis-in .blk >> nth=0'));
+    await pg.screenshot({ path: OUT + 'b-12-hiit-dzis.png', fullPage: true });
+    await pg.click('#dzis-in .blk [data-act="b-start"]'); await pg.clock.runFor(500);
+    ok('13 player: first exercise, round 1 of 3', (await t('#pl-name')) === 'Pajacyki' && (await t('#pl-ex')) === 'Ćwiczenie 1 z 5' && (await t('#pl-set')) === 'Runda 1 z 3', await t('#pl-ex') + ' | ' + await t('#pl-set'));
+    for (let i = 0; i < 3; i++) await pg.click('[data-pl="next"]');
+    ok('13 player: 40 s work says "Pracuj"', (await t('#pl-state')) === 'Pracuj' && (await t('#pl-name')) === 'Przysiad', await t('#pl-state') + ' ' + await t('#pl-name'));
+    await pg.screenshot({ path: OUT + 'b-13-hiit-player.png' });
+    for (let i = 0; i < 7; i++) await pg.click('[data-pl="next"]');
+    ok('13 player: rest before round 2, then the first exercise again', (await t('#pl-state')) === 'Przerwa' && (await t('#pl-ex')) === 'Ćwiczenie 1 z 5' && (await t('#pl-set')) === 'Runda 2 z 3' && (await t('#pl-name')) === 'Pajacyki', await t('#pl-state') + ' | ' + await t('#pl-ex'));
+    let k = 0; while (!(await pg.isVisible('#pl-done')) && k++ < 60) await pg.click('[data-pl="next"]');
+    ok('13 player: 3 rounds take 30 steps', k === 20, String(k));
+    await pg.click('[data-pain="0"]'); await pg.clock.runFor(200); await pg.click('[data-pl="close"]'); await pg.clock.runFor(300);
+    ok('13 circuit logged as strength', ((await sv()).blog['2026-11-24'] || {}).a2.t === 'sila');
+    await go(pg, 'tydzien');
+    ok('13 Tydzień: HIIT warning under the week summary', /HIIT w tym tygodniu: 3 razy/.test(await t('#tydzien-in .wk-warn')));
+    await pg.screenshot({ path: OUT + 'b-14-hiit-tydzien.png', fullPage: true });
+    await go(pg, 'bloki');
+    ok('13 library: HIIT tags, knee raises wait for rehab phase 4, hang block there', (await pg.locator('#bloki-in .lib-i small', { hasText: 'HIIT' }).count()) === 3 && /Od fazy 4 rehabilitacji: Drążek: brzuch/.test(await t('#bloki-in')) && /Drążek: zwis/.test(await t('#bloki-in')) && !/Drążek: podciąganie/.test(await t('#bloki-in')));
+    await pg.click('[data-act="bl-edit"][data-v="hiit-obwod"]'); await pg.clock.runFor(100);
+    ok('13 editor shows the rounds', (await pg.inputValue('#ed-rounds')) === '3' && (await pg.inputValue('#ed-roundRest')) === '60');
+    await pg.screenshot({ path: OUT + 'b-15-hiit-editor.png', fullPage: true });
+    await pg.fill('#ed-rounds', '11'); await pg.click('[data-act="ed-save"]'); await pg.clock.runFor(100);
+    ok('13 editor: 11 rounds refused', (await pg.isVisible('#ed-h.is-err')) && /Rundy: od 1 do 10/.test(await t('#ed-h')));
+    await pg.fill('#ed-rounds', '4'); await pg.click('[data-act="ed-save"]'); await pg.clock.runFor(100);
+    const eb = (await sv()).blocks['hiit-obwod'];
+    ok('13 editor: saved with 4 rounds, still HIIT, still says "Pracuj"', eb && eb.rounds === 4 && eb.roundRest === 60 && eb.hiit === true && eb.items[0].lbl === 'Pracuj', JSON.stringify(eb));
+    await o.ctx.close();
+  }
   await b.close();
   finish(errors);
 })();

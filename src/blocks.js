@@ -16,7 +16,7 @@ const TRACKS = {
 const TRACK_IDS = Object.keys(TRACKS);
 // timed: ćwiczenia z zegarem w odtwarzaczu; run: bieg (dystans, czas); climb: wspinanie (drogi, wycena); simple: tylko czas
 const KINDS = ['timed', 'run', 'climb', 'simple'];
-const RATE_PTS = 2, WEEK_PTS = 25, WEEK_RUNS = 3, WEEK_CLIMBS = 3;
+const RATE_PTS = 2, WEEK_PTS = 25, WEEK_RUNS = 3, WEEK_CLIMBS = 3, HIIT_MAX = 2;
 const PLACES = ['Hala', 'Ściana', 'Skała', 'TRS'];
 // Styl przejścia drogi. Próba = droga nieprzejdzona: liczy się do liczby dróg, nie do wyceny.
 const STYLES = [{ id: 'os', name: 'OS' }, { id: 'fl', name: 'Flash' }, { id: 'rp', name: 'RP' }, { id: 'pr', name: 'Próba' }];
@@ -59,7 +59,20 @@ const CAT_LIST = [
   ['r-plecy', 'Pozycja dziecka', 'rozc', ['Klęk, pośladki na piętach', 'Ręce daleko w przód, czoło w dół', 'Oddychaj w plecy']],
   ['trucht', 'Trucht', 'bieg', ['Spokojnie: da się rozmawiać pełnymi zdaniami', 'Krótki krok, luźne ramiona', 'Oddech nosem i ustami, bez zadyszki']],
   ['bieg-szybko', 'Bieg szybki', 'bieg', ['Mocno, ale równo od początku do końca', 'Wyprostowana sylwetka, praca ramion', 'Nie sprintuj: tempo ma wytrzymać cały odcinek']],
-  ['marsz', 'Marsz', 'bieg', ['Spokojny marsz, oddech wraca', 'Ramiona luźno', 'Przygotuj się do następnego odcinka']]
+  ['marsz', 'Marsz', 'bieg', ['Spokojny marsz, oddech wraca', 'Ramiona luźno', 'Przygotuj się do następnego odcinka']],
+  // drążek w futrynie
+  ['dr-zwis', 'Zwis na drążku', 'sila', ['Ręce proste, chwyt na szerokość barków', 'Bez podciągania, ciało luźno w dół', 'Ból barku albo pod pachą: zejdź']],
+  ['dr-kolana', 'Unoszenie kolan w zwisie', 'sila', ['Najpierw łopatki w dół, ręce proste', 'Kolana do klatki, bez bujania', 'W dół powoli, nogi nie uderzają w drzwi']],
+  ['dr-nogi', 'Unoszenie prostych nóg w zwisie', 'sila', ['Łopatki w dół, ręce proste', 'Proste nogi do poziomu albo wyżej', 'W dół powoli, bez bujania']],
+  ['dr-podciaganie', 'Podciąganie nachwytem', 'sila', ['Chwyt nachwytem, trochę szerzej niż barki', 'Najpierw łopatki w dół, potem broda nad drążek', 'Powoli w dół do prostych rąk']],
+  ['dr-podchwyt', 'Podciąganie podchwytem', 'sila', ['Chwyt podchwytem, na szerokość barków', 'Łokcie blisko tułowia, broda nad drążek', 'Powoli w dół do prostych rąk']],
+  // HIIT i trening więzienny (bez sprzętu)
+  ['przysiad', 'Przysiad', 'sila', ['Stopy na szerokość bioder, pięty na ziemi', 'Biodra w tył i w dół, kolana nad palcami', 'Plecy proste, w górę do wyprostu']],
+  ['pajacyk', 'Pajacyki', 'sila', ['Skok: nogi w bok, ręce nad głowę', 'Skok: nogi razem, ręce w dół', 'Lekko, na palcach']],
+  ['wykrok', 'Wykroki', 'sila', ['Duży krok w przód, oba kolana pod kątem prostym', 'Tylne kolano tuż nad ziemią', 'Na zmianę nogi, tułów prosto']],
+  ['wspinaczka', 'Wspinaczka (mountain climbers)', 'sila', ['Podpór na dłoniach, barki nad dłońmi', 'Na zmianę kolano do klatki, szybko', 'Biodra nisko, brzuch napięty']],
+  ['burpee', 'Burpee', 'sila', ['Przysiad, dłonie na ziemi, nogi w tył', 'Pompka, nogi do rąk', 'Wyskok z rękami w górę']],
+  ['skip-a', 'Skip A (wysokie kolana)', 'sila', ['Bieg w miejscu, kolana do wysokości bioder', 'Na palcach, szybko', 'Ramiona pracują jak w biegu']]
 ];
 const CAT = {};
 CAT_LIST.forEach(c => {
@@ -70,6 +83,9 @@ CAT_LIST.forEach(c => {
 const H = (ex, sets, hold, rest, note) => ({ ex, kind: 'hold', sets, hold, rest, note: note || '' });
 const R = (ex, sets, reps, rest, note) => ({ ex, kind: 'reps', sets, reps, rest, note: note || '' });
 const T = (ex, dur, note) => ({ ex, kind: 'time', sets: 1, dur, note: note || '' });
+// HIIT: Tabata (8 × 20 s pracy, 10 s przerwy) i odcinek obwodu (40 s pracy)
+const HI = (ex, note) => Object.assign(H(ex, 8, 20, 10, note), { lbl: 'Pracuj' });
+const W40 = (ex, note) => Object.assign(T(ex, 40, note), { lbl: 'Pracuj' });
 // odcinki biegu: lbl to napis i głos zamiast „Ćwicz”/„Trzymaj”, restLbl zamiast „Przerwa”, measure = czas tego odcinka idzie do dziennika
 const RUN = (o, extra) => Object.assign(o, extra);
 const BUILTIN = [
@@ -98,10 +114,26 @@ const BUILTIN = [
       H('kolka-deska', 3, 30, 45, 'Przedramiona w kółkach'), R('kolka-kolana', 3, '10', 60, 'Stopy w kółkach')] },
   { id: 'sila-core', name: 'Core', kind: 'timed', t: 'sila', min: 12, gap: 20, note: 'Brzuch i plecy, bez obciążania barku.',
     items: [H('deska', 3, 30, 30), H('deska-bok', 4, 20, 20, 'Na zmianę: lewa, prawa'), H('hollow', 3, 20, 30), R('dead-bug', 3, '10', 30, 'Na każdą stronę')] },
+  // Drążek w futrynie. Zwis z prostymi rękami wolno w trakcie rehabilitacji (owner, 24.11.2026).
+  { id: 'drazek-zwis', name: 'Drążek: zwis', kind: 'timed', t: 'sila', min: 10, gap: 30, note: 'Zwis z prostymi rękami i core na podłodze. Bez podciągania.',
+    items: [T('rozgrzewka', 120, 'Luźno, w zakresie bez bólu'), H('dr-zwis', 4, 15, 60, 'Ręce proste, stopy możesz zostawić na krześle'), H('hollow', 3, 20, 30)] },
+  // Unoszenie kolan wymaga aktywnego zwisu: od fazy 4 rehabilitacji (pełny aktywny zwis) albo po jej końcu.
+  { id: 'drazek-brzuch', name: 'Drążek: brzuch', kind: 'timed', t: 'sila', min: 15, gap: 40, fromPhase: 4, note: 'Unoszenie kolan w zwisie. Łopatki w dół, bez bujania, bez podciągania.',
+    items: [T('rozgrzewka', 120, 'Luźno, w zakresie bez bólu'), H('dr-zwis', 2, 15, 45, 'Ręce proste'), R('dr-kolana', 3, '6–8', 90, 'Bez bujania'), H('hollow', 3, 20, 30)] },
+  // HIIT i trening więzienny: najwyżej 2 w tygodniu, nie dzień przed długim biegiem (owner, 30.11.2026); bez propozycji zwiększeń.
+  { id: 'hiit-tabata', name: 'HIIT: Tabata', kind: 'timed', t: 'sila', min: 23, gap: 60, hiit: true, note: '4 ćwiczenia, każde 8 × 20 s pracy i 10 s przerwy. Mocno, ale technicznie.',
+    items: [Object.assign(T('pajacyk', 180, 'Rozgrzewka: spokojnie'), { lbl: 'Rozgrzewka' }), HI('przysiad'), HI('wspinaczka'), HI('wykrok', 'Na zmianę nogi'), HI('burpee')] },
+  { id: 'hiit-obwod', name: 'HIIT: obwód', kind: 'timed', t: 'sila', min: 16, gap: 20, rounds: 3, roundRest: 60, hiit: true, note: '3 rundy po 5 ćwiczeń: 40 s pracy, 20 s przerwy. Pierwsza runda spokojniej, jako rozgrzewka.',
+    items: [W40('pajacyk'), W40('przysiad'), W40('wspinaczka'), W40('skip-a'), W40('burpee')] },
+  { id: 'wiezienny', name: 'Trening więzienny', kind: 'timed', t: 'sila', min: 22, gap: 15, rounds: 4, roundRest: 60, hiit: true, note: 'Bez sprzętu, jak w celi: 4 rundy, minuta przerwy między nimi. Każda runda trochę szybciej. Pompki bez bólu barku.',
+    items: [R('burpee', 1, '5', 0), R('pompka-klasyczna', 1, '8', 0), R('przysiad', 1, '15', 0), R('wykrok', 1, '20', 0, 'Na zmianę nogi'), H('deska', 1, 30, 0)] },
   // Odblokowane dopiero, gdy właściciel zakończy rehabilitację (st.rehabDone). Dawki z ostatniej fazy planu rehabilitacji.
   { id: 'sila-podciaganie', name: 'Podciąganie', kind: 'timed', t: 'sila', min: 25, gap: 60, afterRehab: true, note: 'Po rehabilitacji: daleko od upadku mięśniowego, łopatki w dół przed każdym powtórzeniem.',
     items: [T('rozgrzewka', 120, 'Luźno, w zakresie bez bólu'), H('zwis-aktywny', 3, 10, 60, 'Łopatki w dół przez cały zwis'), R('podciaganie', 4, '3–5', 150, 'Daleko od upadku mięśniowego'),
       R('australijskie', 3, '8–10', 90, 'Ciało proste, klatka do kółek')] },
+  { id: 'drazek-sila', name: 'Drążek: podciąganie', kind: 'timed', t: 'sila', min: 25, gap: 60, afterRehab: true, note: 'Po rehabilitacji: nachwyt i podchwyt, daleko od upadku mięśniowego. Łopatki w dół przed każdym powtórzeniem.',
+    items: [T('rozgrzewka', 120, 'Luźno, w zakresie bez bólu'), H('dr-zwis', 2, 15, 45, 'Łopatki w dół'), R('dr-podciaganie', 4, '3–5', 150, 'Daleko od upadku mięśniowego'),
+      R('dr-podchwyt', 3, '3–5', 150, 'Łokcie blisko tułowia'), R('dr-nogi', 3, '5', 90, 'Bez bujania')] },
   { id: 'rozc-bieg', name: 'Rozciąganie po biegu', kind: 'timed', t: 'rozc', min: 10, gap: 10, note: 'Zaraz po biegu, spokojnie, do lekkiego ciągnięcia.',
     items: [H('r-lydki', 2, 45, 10, 'Lewa, potem prawa'), H('r-tyl-uda', 2, 45, 10, 'Lewa, potem prawa'), H('r-przod-uda', 2, 45, 10, 'Lewa, potem prawa'), H('r-biodra', 2, 45, 10, 'Lewa, potem prawa')] },
   { id: 'rozc-pelne', name: 'Rozciąganie pełne', kind: 'timed', t: 'rozc', min: 20, gap: 10, note: 'Całe ciało, z rozciąganiem pod pachą z rehabilitacji.',
@@ -146,11 +178,30 @@ function getBlock(st, id) {
 }
 const isBuiltin = id => own(BUILTIN_BY, id);
 const isEdited = (st, id) => isBuiltin(id) && own(st.blocks, id) && !!st.blocks[id] && !st.blocks[id].del;
-// Ćwiczenia z ciągnięciem tylko po rehabilitacji.
-const unlocked = (st, b) => !b.afterRehab || !!st.rehabDone;
+// Ćwiczenia z ciągnięciem tylko po rehabilitacji; aktywny zwis (fromPhase) od tej fazy rehabilitacji.
+const unlocked = (st, b) => !!st.rehabDone || (!b.afterRehab && !(b.fromPhase && (st.phase || 1) < b.fromPhase));
 function allBlocks(st) {
   const out = BUILTIN.filter(b => unlocked(st, b)).map(b => getBlock(st, b.id));
   Object.keys(st.blocks || {}).sort().forEach(id => { const b = st.blocks[id]; if (!isBuiltin(id) && b && !b.del) out.push(b); });
+  return out;
+}
+// HIIT: wbudowany blok z flagą albo kopia z flagą (edytor ją zachowuje).
+function isHiit(st, id) { const b = getBlock(st, id); return !!(b && (b.hiit || (isBuiltin(id) && BUILTIN_BY[id].hiit))); }
+// Długi bieg albo test 5 km: dzień przed nim bez HIIT.
+const longRun = b => !!b && b.kind === 'run' && (b.zone === 'test' || blockSeconds(b) >= 50 * 60);
+// Ostrzeżenia tygodnia od poniedziałku from: więcej niż HIIT_MAX razy HIIT, HIIT dzień przed długim biegiem.
+// Tylko podpowiedź: plan się nie zmienia sam.
+function hiitNotes(st, from) {
+  const out = [];
+  let n = 0;
+  for (let i = 0; i < 7; i++) {
+    const d = PL.addDays(from, i), h = dayView(st, d).filter(x => !x.skip && isHiit(st, x.b));
+    if (!h.length) continue;
+    n += h.length;
+    const next = PL.addDays(d, 1), r = dayView(st, next).find(y => !y.skip && longRun(y.block));
+    if (r) out.push({ kind: 'day', d, text: cap1(DAY_IN[PL.dow(d)]) + ' HIIT, a ' + DAY_IN[PL.dow(next)] + ' ' + r.block.name.toLowerCase() + '. Lepiej przesuń HIIT.' });
+  }
+  if (n > HIIT_MAX) out.unshift({ kind: 'week', n, text: 'HIIT w tym tygodniu: ' + n + ' razy. Najwyżej ' + HIIT_MAX + ', resztę przesuń albo pomiń.' });
   return out;
 }
 function newId(now) { return 'u' + Math.round(now || Date.now()).toString(36); }
@@ -174,13 +225,15 @@ function copyBlock(st, id, now) {
   return saveBlock(st, x, now);
 }
 function blockSeconds(b) {
-  if ((b.kind === 'timed' || b.kind === 'run') && b.items && b.items.length) return PL.seconds({ gap: b.gap == null ? 30 : b.gap, blocks: b.items });
+  if ((b.kind === 'timed' || b.kind === 'run') && b.items && b.items.length) return PL.seconds({ gap: b.gap == null ? 30 : b.gap, blocks: b.items, rounds: b.rounds, roundRest: b.roundRest });
   return (b.min || 0) * 60;
 }
 function blockMinutes(b) { return Math.max(1, Math.round(blockSeconds(b) / 60)); }
 // Sesja dla odtwarzacza.
 function sessionOf(b, key) {
-  return { id: 'blok', label: TRACKS[b.t].name, short: '', title: b.name, gap: b.gap == null ? 30 : b.gap, blocks: clone(b.items || []), blockKey: key, blockId: b.id, track: b.t, run: b.kind === 'run' };
+  const o = { id: 'blok', label: TRACKS[b.t].name, short: '', title: b.name, gap: b.gap == null ? 30 : b.gap, blocks: clone(b.items || []), blockKey: key, blockId: b.id, track: b.t, run: b.kind === 'run' };
+  if (b.rounds > 1) { o.rounds = b.rounds; o.roundRest = b.roundRest || 0; }
+  return o;
 }
 
 // ---------- tydzień i dni ----------
@@ -570,7 +623,7 @@ function proposals(st, today) {
         add({ id: 'palce:' + b.id + ':add:' + nk, block: b.id, title: b.name, text: 'Dociążenie ' + kgNum(nk) + ' kg (plecak) i zwisy 10 s zamiast ' + x.hold + ' s' + (kg > 0 ? ' z ' + kgNum(kg) + ' kg' : ' na pełnej wadze') + '. Dwa ostatnie treningi były lekkie i bez bólu.', edit: { item: it, kg: nk, hold: 10 } });
       }
     } else if (b.kind === 'timed' && b.t === 'sila') {
-      if (!easy(lastOf(st, b.id, 2, since), 6, 2)) return;
+      if (isHiit(st, b.id) || !easy(lastOf(st, b.id, 2, since), 6, 2)) return;
       const items = (b.items || []).map(x => (x.kind === 'reps' ? Object.assign({}, x, { reps: bumpReps(x.reps) }) : x.kind === 'hold' ? Object.assign({}, x, { hold: Math.min(60, x.hold + 5) }) : x));
       const sig = (b.items || []).map(x => x.reps || x.hold || '').join('/');
       add({ id: 'sila:' + b.id + ':' + sig, block: b.id, title: b.name, text: '+1 powtórzenie w każdej serii i +5 s w trzymaniu. Dwa ostatnie treningi były lekkie i bez bólu.', edit: { items } });
@@ -764,7 +817,7 @@ const GRADE_LIST = ['4a', '4b', '4c', '5a', '5b', '5c', '6a', '6a+', '6b', '6b+'
 
 const API = {
   TRACKS, TRACK_IDS, KINDS, PLACES, STYLES, STYLE_IDS, SENT, styleName, routeSum, HANG_MM, HANG_ADD_MAX, hangOf, hangKg, bodyKg, hangPct, kgNum, kgText, fingerWeeks, CLIMB_NOTE, climbNote, CAT, BUILTIN, DEFAULT_WEEK, RATE_PTS, WEEK_PTS, WEEK_RUNS, WEEK_CLIMBS, GRADE_LIST,
-  exOf, exName, catalog, getBlock, isBuiltin, isEdited, allBlocks, saveBlock, deleteBlock, copyBlock, blockSeconds, blockMinutes, sessionOf,
+  exOf, exName, catalog, getBlock, isBuiltin, isEdited, allBlocks, isHiit, longRun, hiitNotes, HIIT_MAX, saveBlock, deleteBlock, copyBlock, blockSeconds, blockMinutes, sessionOf,
   pattern, dayItems, dayView, entryOf, addItem, removeItem, skipItem, moveItem, setPattern,
   logBlock, delLog, entries, entryPoints, weekStart, weekStats, fmtDur, fmtKm, pace, parseTime, parseKm,
   challenges, records, recText, REC_DEFS, REC_PTS, CH_POOL, weekIndex, climbForm, runForm, HM, ZONES, paces, paceText, fmtPace,
