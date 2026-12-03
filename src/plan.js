@@ -143,10 +143,14 @@ function defaults(today) {
     v: 3, epoch: 0, start: d, phase: 1, phaseStart: d, dayOffset: 0, rung: 1, rungGreen: 0,
     snooze: null, breakAck: null, gates: {}, log: {}, morning: {}, events: [], weight: {}, weightGoal: null, weightGoalAt: 0,
     blocks: {}, week: null, weekAt: 0, days: {}, blog: {}, projects: {}, climbBase: '6a', runBase: 0, levelsAt: 0,
-    cycle: { start: addDays(d, -((dow(d) + 6) % 7)), build: 3, recover: 1 }, cycleAt: 0, props: {}, rehabDone: null, rehabDoneAt: 0, updated: 0
+    cycle: { start: addDays(d, -((dow(d) + 6) % 7)), build: 3, recover: 1 }, cycleAt: 0, props: {}, rehabDone: null, rehabDoneAt: 0,
+    calf: { side: null, start: null, run: null, end: null, step: 0, since: 0, t0: 0, checks: [], am: {}, at: 0 }, updated: 0
   };
 }
-function hasLog(st, d) { const l = st.log[d]; return !!l && Object.keys(l).some(k => l[k] && l[k].done); }
+// Dzień z sesją barku. Sesje łydki (docs/calf.md) leżą w tym samym dzienniku, ale nie przesuwają faz, przerw ani porannej oceny barku.
+const CALF_ID = 'lydka';
+const doneOf = (l, skip) => !!l && Object.keys(l).some(k => k !== skip && l[k] && l[k].done);
+function hasLog(st, d) { return doneOf(st.log[d], CALF_ID); }
 function isDone(st, d, id) { const l = st.log[d]; return !!(l && l[id] && l[id].done); }
 function doneDays(st) { return Object.keys(st.log).filter(d => hasLog(st, d)).sort(); }
 // Dzień treningowy w fazie liczony z dni, w które naprawdę był trening (przerwa nie przesuwa dawek).
@@ -201,6 +205,9 @@ function dayPlan(date, st) {
     if (ph === 1) advice = { level: 'warn', text: 'Żółty poranek: dziś czasy z wczoraj i lżej, ok. 30% siły.' };
     else { sessions = sessions.map(trimSets); advice = { level: 'warn', text: 'Żółty poranek: dziś te same ciężary co ostatnio i o jedną serię mniej w każdym ćwiczeniu.' }; }
   }
+  // łydka: osobna sesja zaraz po sesji barku (własne dni, poziomy i ocena bólu)
+  const calf = G.CALF ? G.CALF.session(st, date) : null;
+  if (calf) sessions = sessions.concat([calf]);
   return { date: ref, today: date, practice, phase: ph, day: di, sessions, notes, advice };
 }
 
@@ -221,14 +228,17 @@ function actBack(st, today) {
 // Od nowa: Faza 1 od dnia 1 od wybranej daty. Historia i punkty zostają, chyba że wipe.
 function actRestart(st, date, wipe, now) {
   if (wipe) {
-    // pomiary wagi, cel i bloki treningowe (biblioteka, tydzień, dziennik) zostają: to nie jest historia planu rehabilitacji
+    // pomiary wagi, cel, bloki treningowe (biblioteka, tydzień, dziennik, projekty) i łydka zostają: to nie jest historia barku
+    const log = {};
+    Object.keys(st.log || {}).forEach(d => { const e = st.log[d][CALF_ID]; if (e) log[d] = { [CALF_ID]: e }; });
     const keep = { weight: st.weight || {}, weightGoal: st.weightGoal == null ? null : st.weightGoal, weightGoalAt: st.weightGoalAt || 0,
-      blocks: st.blocks || {}, week: st.week || null, weekAt: st.weekAt || 0, days: st.days || {}, blog: st.blog || {},
+      blocks: st.blocks || {}, week: st.week || null, weekAt: st.weekAt || 0, days: st.days || {}, blog: st.blog || {}, projects: st.projects || {},
       climbBase: st.climbBase || '6a', runBase: st.runBase || 0, levelsAt: st.levelsAt || 0,
       cycle: st.cycle || null, cycleAt: st.cycleAt || 0, props: st.props || {}, rehabDone: st.rehabDone || null, rehabDoneAt: st.rehabDoneAt || 0 };
+    if (st.calf) keep.calf = st.calf;
     const fresh = defaults(date);
     Object.keys(st).forEach(k => { delete st[k]; });
-    Object.assign(st, fresh, keep, { epoch: now || Date.now() });
+    Object.assign(st, fresh, keep, { log, epoch: now || Date.now() });
   } else {
     Object.assign(st, { start: date, phase: 1, phaseStart: date, dayOffset: 0, rung: 1, rungGreen: 0, snooze: null, breakAck: null, gates: {} });
   }
@@ -298,7 +308,7 @@ function singleSession(exId) {
 }
 
 // ---------- punkty, poziomy, odznaki ----------
-const SPTS = { rano: 10, wieczor: 10, lekki: 6, sila: 20, drabinka: 25 };
+const SPTS = { rano: 10, wieczor: 10, lekki: 6, sila: 20, drabinka: 25, lydka: 6 };
 const STREAK = [[3, 10], [7, 25], [14, 50], [21, 75], [30, 100], [45, 125], [60, 150], [90, 200]];
 const PHASE_PTS = { 2: 50, 3: 100, 4: 150, 5: 200 };
 const RUNG_PTS = 30, PAIN_PTS = 2, MORNING_PTS = 2, COMEBACK_PTS = 15;
@@ -359,7 +369,8 @@ function progress(st, today) {
   const bByDay = {};
   bent.forEach(x => { (bByDay[x.d] = bByDay[x.d] || []).push(x); });
   const seenDay = {};
-  const days = doneDays(st).concat(Object.keys(bByDay)).filter(d => (seenDay[d] ? false : (seenDay[d] = 1))).sort();
+  const logDays = Object.keys(st.log).filter(d => doneOf(st.log[d]));
+  const days = logDays.concat(Object.keys(bByDay)).filter(d => (seenDay[d] ? false : (seenDay[d] = 1))).sort();
   const earned = {};
   const award = (id, d) => { if (!earned[id]) earned[id] = d; };
   const byEntry = {}, byDay = {}, weeks = {};
@@ -440,6 +451,7 @@ function progress(st, today) {
   });
   const mDays = Object.keys(st.morning).sort();
   mDays.forEach((d, i) => { addDay(d, MORNING_PTS); if (i === 6) award('poranek', d); });
+  Object.keys((st.calf && st.calf.am) || {}).forEach(d => addDay(d, MORNING_PTS));
   const seenP = {}, seenR = {};
   (st.events || []).slice().sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0)).forEach(ev => {
     if (ev.k === 'phase' && ev.via === 'gate' && PHASE_PTS[ev.p] && !seenP[ev.p]) { seenP[ev.p] = 1; addDay(ev.d, PHASE_PTS[ev.p]); award('faza' + ev.p, ev.d); }

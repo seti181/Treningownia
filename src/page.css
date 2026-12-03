@@ -129,9 +129,9 @@ h1, h2, h3 { margin: 0; text-wrap: balance; }
 .sess-state { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; font-weight: 600; }
 .sess-state .ico { color: var(--ok); }
 .sess-state.warn .ico { color: var(--warn); } .sess-state.bad .ico { color: var(--bad); }
-.sess-wait { margin: 0; font-size: 14.5px; color: var(--muted); }
+.sess-wait, .sess-then { margin: 0; font-size: 14.5px; color: var(--muted); }
 .sess .go { margin-top: auto; }
-.sess-list + .go, .sess-state + .go, .sess-wait + .go { margin-top: 10px; }
+.sess-list + .go, .sess-state + .go, .sess-wait + .go, .sess-then + .go { margin-top: 10px; }
 .pain-rule { margin: 14px 0 0; font-size: 14.5px; color: var(--muted); max-width: 780px; }
 .pain-rule b { color: var(--ink); font-weight: 600; }
 .notes { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; max-width: 780px; }
@@ -624,6 +624,20 @@ input[type="date"], .fld select, .fld input { min-height: 46px; padding: 10px 12
 .dot { position: absolute; left: 0; top: .5em; width: 10px; height: 10px; border-radius: 50%; background: var(--k); }
 .dot.ok { --k: var(--ok); } .dot.warn { --k: var(--warn); } .dot.bad { --k: var(--bad); }
 
+/* ---------- Rehabilitacja łydki ---------- */
+.status > .go { margin-top: 16px; }
+#calf-checks { margin-top: 14px; }
+.calf-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.calf-steps li { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 12px; border: 1px solid transparent; }
+.calf-steps .is-cur { border-color: var(--ink); background: var(--surface-2); }
+.cl-n { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; font-family: var(--mono); font-size: 14px; color: var(--muted); border: 1px solid var(--line); }
+.calf-steps .is-cur .cl-n { color: var(--surface); background: var(--ink); border-color: var(--ink); }
+.calf-steps .is-done .cl-n { color: var(--ok); }
+.cl-t { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.cl-t b { font-weight: 600; }
+.cl-t small { color: var(--muted); font-size: 13.5px; }
+#lydka-in .row > .chip-btn { align-self: flex-end; min-height: 46px; }
+
 /* ---------- Atlas ---------- */
 .atlas-intro .lede { max-width: 66ch; font-size: 16.5px; margin: 0; }
 .legend { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 14px 0 18px; padding: 0; list-style: none; color: var(--muted); font-size: 14px; }
@@ -690,6 +704,7 @@ footer a { color: var(--ink); }
 .wall { fill: var(--wall); stroke: var(--prop-3); stroke-width: .6; }
 .mat { fill: var(--mat); stroke: var(--mat-edge); stroke-width: .6; }
 .scale { fill: var(--prop-1); stroke: var(--prop-edge); stroke-width: .8; }
+.pack { fill: var(--towel); stroke: var(--fig-far); stroke-width: .8; }
 .disp { fill: var(--fig); }
 .bar-p, .bar { stroke: var(--metal); stroke-linecap: round; }
 .cable { stroke: var(--metal); }

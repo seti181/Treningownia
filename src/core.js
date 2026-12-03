@@ -120,6 +120,8 @@ function solve(p) {
     la: arm(lS, p.lA), ra: arm(rS, p.rA), ll: leg(lHip, p.lL, p.lF), rl: leg(rHip, p.rL, p.rF)
   };
 }
+// Środek łydki: z tyłu podudzia, trochę poniżej kolana.
+const calfPt = (s, lg) => add(lerp(lg.K, lg.A, 0.38), mul(s.fwd, -4));
 function pt(s, n) {
   if (Array.isArray(n)) return n;
   switch (n) {
@@ -134,6 +136,7 @@ function pt(s, n) {
     case 'lTrap': return add(s.neck, s.T([7, -18, -10]));
     case 'handsMid': return lerp(s.la.H, s.ra.H, 0.5);
     case 'lFt': return s.ll.A; case 'rFt': return s.rl.A;
+    case 'lCalf': return calfPt(s, s.ll); case 'rCalf': return calfPt(s, s.rl);
     case 'core': return add(s.root, mul(s.up, 14));
   }
   return [0, 0, 0];
@@ -189,7 +192,9 @@ function view(ex) {
   if (ex._vb) return ex._vb;
   const pj = cam(ex), tl = prep(ex);
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-  const acc = (v, r) => { const q = pj(v); x0 = Math.min(x0, q[0] - r); x1 = Math.max(x1, q[0] + r); y0 = Math.min(y0, q[1] - r); y1 = Math.max(y1, q[1] + r); };
+  // zoom: zbliżenie na nogi, kadr kończy się na tej wysokości nad podłogą (cm); reszta ciała wychodzi poza kadr
+  const low = v => (ex.zoom && v[1] > ex.zoom ? [v[0], ex.zoom, v[2]] : v);
+  const acc = (v, r) => { const q = pj(low(v)); x0 = Math.min(x0, q[0] - r); x1 = Math.max(x1, q[0] + r); y0 = Math.min(y0, q[1] - r); y1 = Math.max(y1, q[1] + r); };
   for (let k = 0; k < 48; k++) {
     const s = solve(evalAt(ex, tl.total * k / 48).pose);
     [s.lS, s.rS, s.lHip, s.rHip, s.neck, s.la.E, s.la.H, s.ra.E, s.ra.H, s.ll.K, s.ll.A, s.rl.K, s.rl.A, s.ll.toe, s.rl.toe].forEach(v => acc(v, 7));
@@ -361,6 +366,13 @@ function render(ex, time, uid, opts) {
         const qa = pj(a), qb = pj(b);
         mid.push({ d: qa[2] + 0.7, s: `<circle cx="${F(qa[0])}" cy="${F(qa[1])}" r="5.6" class="db"/>` });
         mid.push({ d: qb[2] + 0.7, s: `<circle cx="${F(qb[0])}" cy="${F(qb[1])}" r="5.6" class="db"/>` });
+        break;
+      }
+      case 'pack': {
+        // plecak: na kolanach (siad) albo na plecach
+        const knees = pr.on === 'knees';
+        const c = knees ? add(lerp(s.ll.K, s.rl.K, 0.5), [0, 17, -9]) : add(s.neck, s.T([0, -22, -15.5]));
+        boxSvg({ c, h: knees ? [15, 10.5, 10] : [13, 17, 7], k: 'pack', layer: 'mid' }, mid);
         break;
       }
       case 'scap': {
@@ -1215,6 +1227,87 @@ MOVES.push(
 const zw15 = Object.assign({}, MOVES[1], { id: 'zwis-15' });
 delete zw15._tl; delete zw15._vb;
 MOVES.splice(2, 0, zw15);
+
+// =====================================================================
+// REHABILITACJA ŁYDKI (docs/calf.md): widok z prawej strony, zbliżenie na nogi, ćwicząca noga to prawa
+// =====================================================================
+const CALF_CAM = { az: 168, el: 7 }, CALF_WALL = { t: 'box', c: [0, 100, 47], h: [46, 100, 3], k: 'wall' };
+const STEP_H = 18; // stopień: krawędź na z = 0, stopy stoją na niej przodem
+const CALF_STEP = { t: 'box', c: [0, STEP_H / 2, 22], h: [40, STEP_H / 2, 22] };
+// Stopa z piętą uniesioną o a stopni (ujemne: pięta poniżej palców); palce zostają w miejscu. A = kostka, f = kierunek stopy.
+const heelUp = (x, toeY, toeZ, a) => {
+  const f = norm([x > 0 ? 0.07 : -0.07, -Math.sin(rad(a)), Math.cos(rad(a))]);
+  return { A: sub([x, toeY, toeZ], mul(f, L.foot)), f };
+};
+// o: one = tylko prawa noga, knee = ugięcie kolana (stopnie), a = uniesienie pięty, step = na stopniu, up = wysokość w powietrzu (skok),
+// free = ręce wolne, full = cała postać w kadrze (dłonie na poręczy; w zbliżeniu ręce trzymają się wyżej, poza kadrem)
+const CALF = o => {
+  const toeY = (o.step ? STEP_H : 0) + 3.6 + (o.up || 0), toeZ = o.step ? 5 : 8, kn = o.knee || 0;
+  const R = heelUp(o.one ? -5 : -9, toeY, toeZ, o.a), Lf = heelUp(9, toeY, toeZ, o.a);
+  // wysokość bioder: noga dokładnie tak długa, jak wynika z ugięcia kolana (0 = prosta)
+  const rx = o.one ? 4 : 0, dz = 5 - kn * 0.12, reach = 85.95 * Math.cos(rad(kn / 2));
+  const ry = R.A[1] + Math.sqrt(reach * reach - dz * dz), pole = [0, 0.05, 1];
+  const arm = o.full ? { ik: [17, ry + 22, R.A[2] + 40], pole: [0.5, -1, 0] } : { ik: [19, ry + 56, R.A[2] + 48], pole: [1, -0.1, 0] };
+  return P({
+    root: [rx, ry, R.A[2] + dz], pitch: kn ? 7 : 0, head: [0, 1, 0.04],
+    lA: o.free ? { a: [0.5, -0.72, 0.1], b: [-0.1, 0.75, 0.75] } : arm, rA: o.free ? { a: [-0.5, -0.72, 0.1], b: [0.1, 0.75, 0.75] } : { ik: mirror(arm.ik), pole: mirror(arm.pole) },
+    rL: { ik: R.A, pole }, rF: R.f,
+    lL: o.one ? { a: [0.05, -1, 0.1 + kn * 0.008], b: [0.02, -0.62, -0.78] } : { ik: Lf.A, pole }, lF: o.one ? [0.05, -0.97, 0.22] : Lf.f
+  });
+};
+// pętla wspięcia: 1 s w górę, 1 s na palcach, 3 s w dół (na stopniu pięta schodzi poniżej krawędzi)
+const calfRep = o => {
+  const lo = CALF(Object.assign({ a: o.step ? -16 : 0 }, o)), hi = CALF(Object.assign({ a: 42 }, o));
+  return [{ p: lo, h: 0.35 }, { p: hi, m: 0.9, h: 0.9, eff: 1, glow: 1, badge: 'NA PALCACH' }, { p: lo, m: 2.4, h: 0.15, mbadge: 'POWOLI W DÓŁ' }];
+};
+const calfProps = (o, extra) => [o.step ? CALF_STEP : CALF_WALL, { t: 'glow', at: 'rCalf', r: 12 }].concat(o.one ? [] : [{ t: 'glow', at: 'lCalf', r: 12 }], extra || []);
+// siad na krześle, plecak na kolanach
+const CALF_SIT = a => {
+  const R = heelUp(-10, 3.6, 62, a), Lf = heelUp(10, 3.6, 62, a), ky = 48 + Math.max(0, a) * 0.24;
+  return P({
+    root: [0, 53, 0], pitch: 4, head: [0, 1, 0.08],
+    lA: { ik: [10, ky + 31, 30], pole: [0.9, -0.5, -0.3] }, rA: { ik: [-10, ky + 31, 30], pole: [-0.9, -0.5, -0.3] },
+    lL: { ik: Lf.A, pole: [0, 1, 0.5] }, rL: { ik: R.A, pole: [0, 1, 0.5] }, lF: Lf.f, rF: R.f
+  });
+};
+// podskok: lekkie ugięcie, wybicie z palców, lot, miękkie lądowanie
+const calfHop = one => {
+  const dn = CALF({ one, free: true, knee: 34, a: 12 }), off = CALF({ one, free: true, knee: 4, a: 46 }), air = CALF({ one, free: true, knee: 10, a: 40, up: one ? 6 : 8 });
+  return [{ p: dn, m: 0.2, h: 0.06, glow: 1 }, { p: off, m: 0.16, glow: 1 }, { p: air, m: 0.14, h: 0.05, glow: 0.4 }, { p: off, m: 0.14, glow: 0.6 }];
+};
+const calfEx = (id, name, dose, load, o, cues, extra) => Object.assign({
+  id, ph: 'lydka', name, dose, load, cues, view: 'Zbliżenie na nogi', cam: CALF_CAM, zoom: o.step ? 106 : 94, path: false,
+  props: calfProps(o), seq: calfRep(o), rep: 1
+}, extra);
+EX.push(
+  calfEx('lydka-2n', 'Wspięcia na palce', '3 × 15', 'Masa ciała · obie nogi, podłoga', {},
+    ['Dłonie lekko o ścianę, kolana proste', 'Na palce, 1 s na górze', 'Powoli w dół, ok. 3 s']),
+  calfEx('lydka-2n-ugiete', 'Wspięcia z ugiętymi kolanami', '3 × 15', 'Masa ciała · obie nogi, podłoga', { knee: 46 },
+    ['Kolana ugięte przez cały ruch', 'Na palce, 1 s na górze', 'Powoli w dół, kolana się nie prostują']),
+  calfEx('lydka-2s', 'Wspięcia na stopniu', '3 × 15', 'Masa ciała · obie nogi, krawędź stopnia', { step: true },
+    ['Przód stóp na krawędzi stopnia, trzymaj się poręczy', 'Na palce, 1 s na górze', 'Pięty poniżej stopnia, tylko bez bólu']),
+  calfEx('lydka-2s-ugiete', 'Wspięcia na stopniu z ugiętymi kolanami', '3 × 15', 'Masa ciała · obie nogi, krawędź stopnia', { step: true, knee: 46 },
+    ['Kolana ugięte przez cały ruch', 'Przód stóp na krawędzi, trzymaj się poręczy', 'Powoli w dół, tylko bez bólu']),
+  calfEx('lydka-1n', 'Wspięcia na jednej nodze', '3 × 8–12', 'Masa ciała · jedna noga, podłoga', { one: true },
+    ['Cały ciężar na jednej nodze, kolano proste', 'Na palce, 1 s na górze', 'Powoli w dół, potem druga noga']),
+  calfEx('lydka-1n-ugiete', 'Wspięcia na jednej nodze z ugiętym kolanem', '3 × 8–12', 'Masa ciała · jedna noga, podłoga', { one: true, knee: 46 },
+    ['Kolano ugięte przez cały ruch', 'Na palce, 1 s na górze', 'Powoli w dół, potem druga noga']),
+  calfEx('lydka-1s', 'Wspięcia na jednej nodze, na stopniu', '3 × 8 → 2 × 20', 'Masa ciała · jedna noga, krawędź stopnia', { one: true, step: true },
+    ['Przód stopy na krawędzi, trzymaj się poręczy', 'Na palce, 1 s na górze', 'Pięta poniżej stopnia, tylko bez bólu']),
+  calfEx('lydka-1s-ugiete', 'Wspięcia na jednej nodze, na stopniu, z ugiętym kolanem', '3 × 8 → 2 × 20', 'Masa ciała · jedna noga, krawędź stopnia', { one: true, step: true, knee: 46 },
+    ['Kolano ugięte przez cały ruch', 'Trzymaj się poręczy', 'Powoli w dół, tylko bez bólu']),
+  calfEx('lydka-siedzac', 'Wspięcia w siadzie z plecakiem', '3 × 15', 'Plecak 5–10 kg na kolanach', {},
+    ['Siad na krześle, plecak na kolanach', 'Pięty w górę, 1 s na górze', 'Powoli w dół, ok. 3 s'],
+    { view: undefined, zoom: undefined, props: [{ t: 'box', c: [0, 22, -2], h: [20, 22, 19] }, { t: 'pack', on: 'knees' }, { t: 'glow', at: 'rCalf', r: 12 }, { t: 'glow', at: 'lCalf', r: 12 }],
+      seq: [{ p: CALF_SIT(0), h: 0.35 }, { p: CALF_SIT(38), m: 0.9, h: 0.9, glow: 1, badge: 'NA PALCACH' }, { p: CALF_SIT(0), m: 2.4, h: 0.15, mbadge: 'POWOLI W DÓŁ' }] }),
+  calfEx('lydka-plecak', 'Wspięcia na jednej nodze z plecakiem', '3 × 8–12', 'Plecak, na start ok. 3–5 kg', { one: true, step: true, full: true },
+    ['Plecak na plecach, przód stopy na krawędzi stopnia', 'Na palce, 1 s na górze, powoli w dół', 'Lewy bark ciągnie? Weź hantel w prawą rękę'],
+    { view: undefined, zoom: undefined, props: calfProps({ one: true, step: true }, [{ t: 'pack', on: 'back' }]) }),
+  calfEx('lydka-skoki', 'Małe podskoki na obu nogach', '3 × 10', 'Masa ciała · nisko, miękko', {},
+    ['Nisko, kilka centymetrów nad ziemią', 'Odbicie i lądowanie na palcach', 'Miękkie kolana, równe tempo'], { props: calfProps({}).slice(1), seq: calfHop(false), rep: 2 }),
+  calfEx('lydka-skoki-1n', 'Podskoki na jednej nodze', '3 × 8', 'Masa ciała · nisko, miękko', { one: true },
+    ['Nisko, kilka centymetrów nad ziemią', 'Odbicie i lądowanie na palcach', 'Potem druga noga'], { props: calfProps({ one: true }).slice(1), seq: calfHop(true), rep: 2 })
+);
 
 const API = { EX, MOVES, render, view, evalAt, stillTime, prep };
 G.ATLAS = API;

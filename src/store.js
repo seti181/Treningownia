@@ -60,6 +60,7 @@ function cleanEntry(e) {
   if (num(e.sec, 1, 86400)) o.sec = Math.round(e.sec);
   if (num(e.rpe, 1, 10)) o.rpe = Math.round(e.rpe);
   if (num(e.pain, 0, 10)) o.pain = Math.round(e.pain);
+  if (num(e.cp, 0, 10)) o.cp = Math.round(e.cp);
   if (num(e.routes, 0, 200)) o.routes = Math.round(e.routes);
   if (BL.GRADE_LIST.indexOf(e.grade) >= 0) o.grade = e.grade;
   if (BL.PLACES.indexOf(e.place) >= 0) o.place = e.place;
@@ -84,6 +85,30 @@ function cleanProject(id, p) {
   if (BL.PLACES.indexOf(p.place) >= 0) o.place = p.place;
   if (str(p.note, 200)) o.note = str(p.note, 200);
   return o;
+}
+// rehabilitacja łydki: ustawienia (wygrywa późniejsze at) i poranne oceny { dzień: 'ok' | 'bad' }; sesje leżą w log pod id „lydka”
+function cleanCalf(o, d) {
+  if (!isObj(o)) return d;
+  const day = v => (typeof v === 'string' && DATE.test(v) ? v : null);
+  const c = {
+    side: o.side === 'l' || o.side === 'r' ? o.side : null, start: day(o.start), run: day(o.run), end: day(o.end), step: num(o.step, 0, 30) ? Math.round(o.step) : 0,
+    since: +o.since || 0, t0: +o.t0 || 0, checks: (Array.isArray(o.checks) ? o.checks : []).slice(0, 10).map(Boolean), am: {}, at: at(o)
+  };
+  if (isObj(o.am)) Object.keys(o.am).sort().slice(-800).forEach(k => { if (DATE.test(k) && (o.am[k] === 'ok' || o.am[k] === 'bad')) c.am[k] = o.am[k]; });
+  return c;
+}
+function mergeCalf(out, other) {
+  const x = other.calf, y = out.calf;
+  if (x) {
+    const am = Object.assign({}, x.am, y && y.am);
+    out.calf = Object.assign({}, clone(!y || at(x) > at(y) ? x : y), { am });
+  }
+  // sesje łydki zostają także po wyczyszczeniu historii barku na drugim urządzeniu
+  Object.keys(other.log || {}).forEach(d => {
+    const e = other.log[d].lydka, f = out.log[d] && out.log[d].lydka;
+    if (e && (!f || at(e) > at(f))) (out.log[d] = out.log[d] || {}).lydka = clone(e);
+  });
+  return out;
 }
 function sanitizeBlocks(o, d) {
   if (isObj(o.projects)) Object.keys(o.projects).slice(0, 300).forEach(id => { if (BID.test(id)) { const p = cleanProject(id, o.projects[id]); if (p) d.projects[id] = p; } });
@@ -195,6 +220,7 @@ function sanitize(o, fallbackDay) {
     if (p.del) { d.props[id] = { del: true, at: at(p) }; return; }
     if ((p.s === 'ok' || p.s === 'no') && typeof p.d === 'string' && DATE.test(p.d)) d.props[id] = { s: p.s, d: p.d, at: at(p), text: str(p.text, 200) };
   });
+  d.calf = cleanCalf(o.calf, d.calf);
   if (o.runBase >= 0 && o.runBase < PL.RUN_LEVELS.length) d.runBase = Math.round(o.runBase);
   d.levelsAt = +o.levelsAt || 0;
   d.updated = +o.updated || 0;
@@ -214,7 +240,8 @@ function mergeWeight(out, other) {
 function merge(a, b) {
   if ((a.epoch || 0) !== (b.epoch || 0)) {
     const win = (a.epoch || 0) > (b.epoch || 0) ? a : b;
-    return mergeBlocks(mergeWeight(clone(win), win === a ? b : a), win === a ? b : a);
+    const lose = win === a ? b : a;
+    return mergeCalf(mergeBlocks(mergeWeight(clone(win), lose), lose), lose);
   }
   const base = (b.updated || 0) > (a.updated || 0) ? b : a;
   const other = base === b ? a : b;
@@ -227,7 +254,7 @@ function merge(a, b) {
   const seen = {};
   out.events = out.events.concat(other.events).filter(ev => { const k = canon(ev); if (seen[k]) return false; seen[k] = 1; return true; })
     .sort((x, y) => (x.d < y.d ? -1 : x.d > y.d ? 1 : 0)).slice(-300);
-  return mergeBlocks(mergeWeight(out, other), other);
+  return mergeCalf(mergeBlocks(mergeWeight(out, other), other), other);
 }
 
 // ---------- kopia zapasowa (plik JSON) ----------

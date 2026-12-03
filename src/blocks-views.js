@@ -12,7 +12,7 @@ const PLUS = '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M
 const UP = '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 10L8 5.5l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const DOWN = '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6L8 10.5 12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const backHead = (to, label, eyebrow, title) => `<header class="t-head"><button type="button" class="back-btn" data-act="tab" data-v="${to}">${ICON.left}${esc(label)}</button><p class="eyebrow">${esc(eyebrow)}</p><h1 class="t-title">${esc(title)}</h1></header>`;
-const PAGE_NAME = { dzis: 'Dziś', tydzien: 'Tydzień', dziennik: 'Dziennik', postep: 'Postęp', wiecej: 'Więcej', bloki: 'Bloki', projekty: 'Projekty' };
+const PAGE_NAME = { dzis: 'Dziś', tydzien: 'Tydzień', dziennik: 'Dziennik', postep: 'Postęp', wiecej: 'Więcej', bloki: 'Bloki', projekty: 'Projekty', lydka: 'Łydka' };
 const tries = n => n + ' ' + plural(n, 'próba', 'próby', 'prób');
 
 // ---------- teksty ----------
@@ -74,6 +74,7 @@ function detail(e, st, d) {
   if (!e.sec && e.dur) out.push(Math.max(1, Math.round(e.dur / 60)) + ' min');
   if (e.rpe != null) out.push('wysiłek ' + e.rpe + '/10');
   if (e.pain != null) out.push('ból ' + e.pain + '/10');
+  if (e.cp != null) out.push('łydka ' + e.cp + '/10');
   if (e.partial) out.push('przerwane');
   return out.join(' · ');
 }
@@ -204,8 +205,11 @@ const timedRun = b => !!b && (b.kind === 'timed' || b.kind === 'run') && !!(b.it
 // Linia tempa i ostrzeżenie dla bloków, które mają sens dopiero po teście 5 km.
 function runInfo(st, b, today) {
   if (!b || b.kind !== 'run') return '';
-  const pc = BL.paces(st, today);
-  let h = `<p class="blk-pace">${esc(BL.paceText(b, pc))}</p>`;
+  const pc = BL.paces(st, today), pt = BL.paceText(b, pc), cm = BL.calfMode(st, today);
+  let h = pt ? `<p class="blk-pace">${esc(pt)}</p>` : '';
+  // rehabilitacja łydki: biegi czekają na sprawdzian, marsz i marszobieg mają granicę bólu
+  if (cm === 'rehab' && BL.isRun(b)) return h + '<p class="blk-warn">Łydka w rehabilitacji: zamiast biegać, maszeruj.</p>';
+  if (cm) h += `<p class="blk-warn">Łydka: ból najwyżej ${b.t === 'bieg' ? 2 : 3}/10 i bez utykania. Mocniej: ${b.t === 'bieg' ? 'przejdź do marszu' : 'skróć marsz'}.</p>`;
   if (b.after === 'test' && !pc) h += `<p class="blk-warn">Na razie tylko spokojne biegi: ten blok ma sens po teście 5 km.</p>`;
   return h;
 }
@@ -232,6 +236,12 @@ function phaseLine(st, d) {
   if (!p) return '';
   return `<p class="phase-line${p.kind === 'odciazenie' ? ' is-rec' : ''}"><b>${esc(p.name)}</b> · tydzień ${p.week} z ${p.of}${p.kind === 'odciazenie' ? ' · ok. 60% objętości, wszystko spokojnie, bez zwiększeń' : ''}</p>`;
 }
+// Rehabilitacja łydki jako jedna linia (na Dziś i w planerze): dlaczego w planie są marsze.
+function calfLine(st, from, to) {
+  const m = BL.calfMode(st, from) || BL.calfMode(st, to || from);
+  if (!m) return '';
+  return `<p class="phase-line"><b>Łydka</b> · ${m === 'run' ? 'marszobieg zamiast biegów' : 'marsze zamiast biegów, bez HIIT i testu 5 km'} <button type="button" class="linkish" data-act="tab" data-v="lydka">Szczegóły</button></p>`;
+}
 // Propozycje zwiększeń: nic nie zmienia się samo.
 function proposalsHTML(st, today) {
   const ps = BL.proposals(st, today);
@@ -254,7 +264,7 @@ function hiitWarn(st, today, id) {
 }
 function todayBlocksHTML(st, today, prog) {
   const items = BL.dayView(st, today);
-  let h = `<h2 class="sub-h">Trening <button type="button" class="linkish sub-link" data-act="tab" data-v="tydzien">Plan tygodnia</button></h2>${phaseLine(st, today)}${proposalsHTML(st, today)}`;
+  let h = `<h2 class="sub-h">Trening <button type="button" class="linkish sub-link" data-act="tab" data-v="tydzien">Plan tygodnia</button></h2>${phaseLine(st, today)}${calfLine(st, today)}${proposalsHTML(st, today)}`;
   if (!items.length) return h + `<p class="empty blk-empty">Dziś bez bloków. Dodasz je w zakładce Tydzień.</p>`;
   h += '<div class="sessions blk-list">';
   const firstOpen = items.findIndex(x => !x.entry && !x.skip && x.block);
@@ -302,8 +312,8 @@ function weekHTML(st, today, ui, prog) {
   h += `<div class="wk-nav"><button type="button" class="icon-btn" data-act="wk-prev" aria-label="Poprzedni tydzień">${ICON.left}</button>` +
     `<p class="wk-range" aria-live="polite"><b>${esc(weekRange(from))}</b>${rel ? '<small>' + rel + '</small>' : ''}</p>` +
     `<button type="button" class="icon-btn" data-act="wk-next" aria-label="Następny tydzień">${ICON.chev}</button></div>`;
-  h += `<div class="wk-sum card"><span>Biegi <b>${ws.runs}</b>/${BL.WEEK_RUNS}</span><span>Wspinanie <b>${ws.climbs}</b>/${BL.WEEK_CLIMBS}</span><span><b>${BL.fmtKm(ws.km)}</b> km</span></div>`;
-  h += phaseLine(st, from);
+  h += `<div class="wk-sum card"><span>${ws.calf ? 'Biegi i marsze' : 'Biegi'} <b>${ws.runs}</b>/${BL.WEEK_RUNS}</span><span>Wspinanie <b>${ws.climbs}</b>/${BL.WEEK_CLIMBS}</span><span><b>${BL.fmtKm(ws.km)}</b> km</span></div>`;
+  h += phaseLine(st, from) + calfLine(st, from, PL.addDays(from, 6));
   h += BL.hiitNotes(st, from).map(n => `<p class="blk-warn wk-warn">${esc(n.text)}</p>`).join('');
   h += challengesHTML(BL.challenges(st, from), { title: 'Wyzwania tygodnia' });
   h += '<ol class="wk">';
@@ -430,7 +440,9 @@ function logFormHTML(st, today, ui) {
     h += `<div class="row"><label class="fld sm"><span>Czas (min)</span><input type="text" id="lg-min" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="${b ? BL.blockMinutes(b) : ''}" value="${esc(f.min || '')}"${lg.err === 'min' ? ' aria-invalid="true"' : ''}></label></div>`;
   }
   h += `<div class="fld"><span id="lg-rpe-l">Wysiłek (1 lekko, 10 maksymalnie)</span>${chipRow('rpe', f.rpe, 1, 10, 'Wysiłek', false)}</div>`;
-  if (b && b.t !== 'bieg') h += `<div class="fld"><span>Ból barku w trakcie (0–10)</span>${chipRow('pain', f.pain, 0, 10, 'Ból barku', true)}</div>`;
+  const legs = !!b && (b.t === 'bieg' || b.t === 'marsz');
+  if (b && !legs) h += `<div class="fld"><span>Ból barku w trakcie (0–10)</span>${chipRow('pain', f.pain, 0, 10, 'Ból barku', true)}</div>`;
+  else if (legs && (BL.calfMode(st, lg.d) || f.cp != null)) h += `<div class="fld"><span>Ból łydki w trakcie (0–10)</span>${chipRow('cp', f.cp, 0, 10, 'Ból łydki', true)}</div>`;
   h += `<label class="fld"><span>Notatka (opcjonalnie)</span><input type="text" id="lg-note" maxlength="200" autocomplete="off" value="${esc(f.note || '')}"></label>`;
   const errTxt = { km: 'Wpisz dystans w kilometrach, np. 6,5.', time: 'Wpisz czas jako minuty:sekundy (34:10) albo godziny:minuty:sekundy.', min: 'Wpisz czas w minutach, np. 45.', b: 'Wybierz blok.', kg: 'Wpisz kilogramy, np. 10 albo 7,5 (najwyżej 60).' }[lg.err] || '';
   h += `<p class="wq-h${errTxt ? ' is-err' : ''}" id="lg-h"${errTxt ? ' role="alert"' : ''}>${esc(errTxt || (b ? '+' + ptsOf(b) + ' pkt za trening, +' + BL.RATE_PTS + ' za ocenę wysiłku lub bólu.' : ''))}</p>`;
@@ -466,7 +478,7 @@ function libraryHTML(st, ui) {
     list.forEach(b => {
       const own = !BL.isBuiltin(b.id), edited = BL.isEdited(st, b.id);
       h += `<li class="card lib-i" style="--c:var(${TR[t].c})"><div class="lib-top">${ttape(t)}<span class="wk-t"><b>${esc(b.name)}</b><small>${esc(minsOf(b))} · +${TR[t].pts} pkt${BL.isHiit(st, b.id) ? ' · HIIT' : ''}${own ? ' · własny' : edited ? ' · zmieniony' : ''}</small></span></div>` +
-        `<p class="lib-sum">${esc(b.kind === 'run' ? b.note : summary(b))}</p>` + (b.kind === 'run' ? `<p class="blk-pace">${esc(BL.paceText(b, BL.paces(st, PL.ymd(new Date()))))}${b.after === 'test' ? ' · po teście 5 km' : ''}</p>` : '');
+        `<p class="lib-sum">${esc(b.kind === 'run' ? b.note : summary(b))}</p>` + (BL.isRun(b) ? `<p class="blk-pace">${esc(BL.paceText(b, BL.paces(st, PL.ymd(new Date()))))}${b.after === 'test' ? ' · po teście 5 km' : ''}</p>` : '');
       if (ui.blDel === b.id) {
         h += `<div class="confirm"><p><b>${own ? 'Usunąć ten blok?' : 'Przywrócić wersję startową?'}</b>${own ? ' Zniknie też z Twojego tygodnia.' : ''}</p><div class="choices"><button type="button" class="chip-btn sm danger" data-act="bl-del-yes" data-v="${esc(b.id)}">${own ? 'Usuń' : 'Przywróć'}</button><button type="button" class="chip-btn sm" data-act="bl-del" data-v="">Anuluj</button></div></div>`;
       } else {
@@ -479,7 +491,8 @@ function libraryHTML(st, ui) {
     if (t === 'sila') {
       const later = BL.BUILTIN.filter(b => b.t === t && b.fromPhase && !st.rehabDone && (st.phase || 1) < b.fromPhase);
       later.forEach(b => { h += `<p class="lib-sum lib-later">Od fazy ${b.fromPhase} rehabilitacji: ${esc(b.name)}, ${esc((b.note || '').split('.')[0].toLowerCase())}.</p>`; });
-      if (BL.BUILTIN.some(b => b.t === t && b.hiit)) h += `<p class="lib-sum lib-later">HIIT: najwyżej ${BL.HIIT_MAX} razy w tygodniu i nie dzień przed długim biegiem. Tydzień ostrzeże, gdy będzie inaczej.</p>`;
+      if (BL.calfPhase(st) === 'rehab') h += '<p class="lib-sum lib-later">HIIT wróci po rehabilitacji łydki, bo ma skoki.</p>';
+      else if (BL.BUILTIN.some(b => b.t === t && b.hiit)) h += `<p class="lib-sum lib-later">HIIT: najwyżej ${BL.HIIT_MAX} razy w tygodniu i nie dzień przed długim biegiem. Tydzień ostrzeże, gdy będzie inaczej.</p>`;
     }
   });
   h += `<div class="lib-new">${ui.blNew ? `<p class="wk-mv-l">Nowy blok, rodzaj:</p><div class="choices">${BL.TRACK_IDS.map(t => `<button type="button" class="chip-btn" data-act="bl-new-t" data-v="${t}">${esc(TR[t].name)}</button>`).join('')}<button type="button" class="linkish" data-act="bl-new" data-v="0">Anuluj</button></div>`

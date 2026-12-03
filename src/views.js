@@ -105,6 +105,7 @@ function todayHTML(st, today, sync, now, prog, ui) {
 <button type="button" class="chip-btn bad" data-act="morning" data-v="red"><i></i>Gorzej i nie mija</button></div></div>`;
   }
   if (dp.advice) h += `<div class="alert ${dp.advice.level}"><p>${esc(dp.advice.text)}</p></div>`;
+  if (API.calfTodayHTML) h += API.calfTodayHTML(st, today);
   const gateDue = !dp.practice && P.len && dp.day >= P.len && !(st.snooze && PL.diff(today, st.snooze) > 0);
   if (gateDue) {
     h += `<div class="alert ask"><p><b>Za Tobą typowa liczba dni tej fazy.</b> Sprawdź progi: jeśli wszystkie spełniasz, przejdź dalej i zgarnij +${PL.PHASE_PTS[dp.phase + 1] || 0} pkt; jeśli nie, zostań jeszcze tydzień.</p><div class="choices"><button type="button" class="chip-btn primary" data-act="open-gates">Sprawdź progi</button><button type="button" class="chip-btn" data-act="snooze">Zostaję jeszcze tydzień</button></div></div>`;
@@ -115,29 +116,33 @@ function todayHTML(st, today, sync, now, prog, ui) {
 
   // sesje rehabilitacji (po jej zakończeniu: tylko profilaktyka, bez lekkich dni)
   if (st.rehabDone) dp.sessions = dp.sessions.filter(s => s.id !== 'lekki');
-  h += st.rehabDone ? (dp.sessions.length ? '<h2 class="sub-h">Profilaktyka barku</h2>' : '') : '<h2 class="sub-h">Rehabilitacja barku</h2>';
+  const calf = dp.sessions.find(s => s.id === 'lydka'), bark = dp.sessions.filter(s => s !== calf);
+  const head = (bark.length ? (st.rehabDone ? 'Profilaktyka barku' : 'Rehabilitacja barku') + (calf ? ' i łydki' : '') : calf ? 'Rehabilitacja łydki' : '');
+  if (head) h += `<h2 class="sub-h">${head}</h2>`;
   const firstOpen = dp.practice ? 0 : dp.sessions.findIndex(s => !PL.isDone(st, today, s.id));
   h += '<div class="sessions">';
   dp.sessions.forEach((s, i) => {
-    const lg = !dp.practice && st.log[today] && st.log[today][s.id];
+    const practice = dp.practice && s !== calf; // łydka zapisuje się także przed startem planu barku
+    const lg = !practice && st.log[today] && st.log[today][s.id];
     const done = !!(lg && lg.done);
     const mins = Math.round(PL.seconds(s) / 60);
     const list = [];
     s.blocks.forEach(b => { const nm = /^izo-/.test(b.ex) ? 'Izometria w 5 kierunkach' : PL.NAMES[b.ex]; if (list.indexOf(nm) < 0) list.push(nm); });
     let wait = '';
-    if (!dp.practice && !done && s.id === 'wieczor') {
+    if (calf && s === bark[bark.length - 1] && !practice && !done && !PL.isDone(st, today, calf.id)) wait = `<p class="sess-then">Zaraz po niej łydka, ok. ${Math.round(PL.seconds(calf) / 60)} min.</p>`;
+    if (!practice && !done && s.id === 'wieczor') {
       const am = st.log[today] && st.log[today].rano;
       if (am && am.done && am.at && now && now < am.at + 6 * 3600e3) {
         const t = new Date(am.at + 6 * 3600e3);
-        wait = `<p class="sess-wait">Najlepiej po ${pad(t.getHours())}:${pad(t.getMinutes())}, 6 h po porannej sesji.</p>`;
+        wait += `<p class="sess-wait">Najlepiej po ${pad(t.getHours())}:${pad(t.getMinutes())}, 6 h po porannej sesji.</p>`;
       }
     }
     const pts = done ? (prog.byEntry[today + '|' + s.id] || 0) : sessPreview(s);
     const state = done ? `<p class="sess-state ${painLevel(lg.pain)}">${ICON.check}${lg.partial ? 'Przerwane' : 'Zrobione'}${lg.pain != null ? ' · ból ' + lg.pain + '/10' : ''}</p>` : '';
-    const btn = dp.practice ? 'Wypróbuj teraz' : done ? 'Zrób jeszcze raz' : 'Zacznij';
+    const btn = practice ? 'Wypróbuj teraz' : done ? 'Zrób jeszcze raz' : 'Zacznij';
     const next = i === firstOpen;
     h += `<article class="sess${done ? ' is-done' : ''}${next ? ' is-next' : ''}" style="--c:var(${P.c})">
-<div class="sess-top"><p class="sess-label">${esc(s.label)} · ok. ${mins} min</p><span class="sess-pts${done ? ' got' : ''}">${dp.practice ? 'próba' : (done ? '' : '+') + pts + ' pkt'}</span></div>
+<div class="sess-top"><p class="sess-label">${esc(s.label)} · ok. ${mins} min</p><span class="sess-pts${done ? ' got' : ''}">${practice ? 'próba' : (done ? '' : '+') + pts + ' pkt'}</span></div>
 <h2 class="sess-title">${esc(s.title)}</h2>
 <p class="sess-list">${list.map(esc).join(' · ')}</p>
 ${state}${wait}
@@ -193,7 +198,7 @@ function calendarHTML(st, today) {
       if (bids.length) lv = 2;
       let mx = null;
       ids.forEach(x => { if (l[x].pain != null) mx = Math.max(mx == null ? 0 : mx, l[x].pain); });
-      bids.forEach(x => { if (bl[x].pain != null) mx = Math.max(mx == null ? 0 : mx, bl[x].pain); });
+      bids.forEach(x => [bl[x].pain, bl[x].cp].forEach(p => { if (p != null) mx = Math.max(mx == null ? 0 : mx, p); }));
       const fut = d > today;
       const names = ids.map(x => l[x].label || x).concat(bids.map(x => bl[x].name));
       const lab = PL.longDate(d) + (names.length ? ': ' + names.join(', ') + (mx != null ? ', ból do ' + mx : '') : fut ? '' : ': bez treningu');
@@ -203,18 +208,19 @@ function calendarHTML(st, today) {
   }
   return h + '</div><p class="cal-key"><span class="cd l2"></span>trening <span class="cd l1"></span>część rehabilitacji <i class="pd ok"></i><i class="pd warn"></i><i class="pd bad"></i>najwyższy ból dnia</p>';
 }
-function painChartHTML(st, today) {
+// Najwyższy ból dnia po sesjach barku albo (calf) łydki.
+function painChartHTML(st, today, calf) {
   const N = 28, pts = [];
   for (let i = N - 1; i >= 0; i--) {
     const d = PL.addDays(today, -i), l = st.log[d] || {};
     let mx = null;
-    Object.keys(l).forEach(x => { if (l[x] && l[x].done && l[x].pain != null) mx = Math.max(mx == null ? 0 : mx, l[x].pain); });
+    Object.keys(l).forEach(x => { if ((x === 'lydka') === !!calf && l[x] && l[x].done && l[x].pain != null) mx = Math.max(mx == null ? 0 : mx, l[x].pain); });
     pts.push({ d, p: mx });
   }
   if (!pts.some(x => x.p != null)) return '<p class="empty">Wykres pojawi się po pierwszych ocenach bólu po sesji.</p>';
   const W = 320, Hh = 132, x0 = 24, y0 = 10, ch = 96, bw = (W - x0 - 6) / N;
   const y = v => y0 + ch - v / 10 * ch;
-  let s = `<svg class="painchart" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Najwyższy ból dnia z ostatnich 4 tygodni">`;
+  let s = `<svg class="painchart" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${calf ? 'Ból łydki' : 'Najwyższy ból dnia'} z ostatnich 4 tygodni">`;
   s += `<rect x="${x0}" y="${y(3)}" width="${W - x0 - 6}" height="${y(0) - y(3)}" class="pc-zone"/>`;
   [0, 3, 6, 10].forEach(v => { s += `<line x1="${x0}" x2="${W - 6}" y1="${y(v)}" y2="${y(v)}" class="pc-grid${v === 3 ? ' lim' : ''}"/><text x="${x0 - 6}" y="${y(v) + 3.5}" class="pc-t" text-anchor="end">${v}</text>`; });
   pts.forEach((q, i) => {
@@ -236,6 +242,7 @@ function progressHTML(st, today, prog) {
     h += `<section class="card paces"><h2 class="w-h2">Tempa treningowe</h2>` + (pc
       ? `<p class="lvl-form">Z testu 5 km: ${esc(BLK().fmtDur(pc.test.sec))} (${esc(relDay(pc.test.d, today))}), ${BLK().fmtPace(pc.pace)}/km.</p><table class="pc-t2"><tbody>` +
         ['easy', 'steady', 'tempo', 'interval', 'strides'].map(z => `<tr><th scope="row">${esc(cap(pc.zones[z].name))}</th><td>${BLK().fmtPace(pc.zones[z].lo)}–${BLK().fmtPace(pc.zones[z].hi)}/km</td></tr>`).join('') + '</tbody></table>'
+      : BLK().calfPhase(st) ? '<p class="lvl-form">Policzę je z testu 5 km. Test poczeka, aż łydka będzie zdrowa.</p>'
       : `<p class="lvl-form">Policzę je z testu 5 km (blok „Test 5 km” w bibliotece; dodaj go w Tygodniu na wybrany dzień). Do tego czasu biegaj spokojnie, na rozmowę.</p>`) + '</section>';
   }
   h += `<p class="lvl-note">Razem <b>${prog.total} pkt</b>. Poziom wspinania rośnie za wspinanie, palce i siłę, biegania za biegi (z ich wyzwaniami i rekordami). Rehabilitacja, rozciąganie i serie dni liczą się do sumy. Poziomy startowe zmienisz w Ustawieniach.</p>`;
@@ -244,7 +251,7 @@ function progressHTML(st, today, prog) {
   h += `<div class="stats"><div class="stat"><b>${all}</b><span>${plural(all, 'trening', 'treningi', 'treningów')}</span></div><div class="stat"><b>${prog.streak}</b><span>dni z rzędu (1 dzień odpoczynku w tygodniu nie przerywa)</span></div><div class="stat"><b>${prog.best}</b><span>najdłuższa seria dni</span></div><div class="stat"><b>${hrs ? hrs + ' h ' : ''}${mins} min</b><span>czasu treningu</span></div></div>`;
   if (BLK()) {
     const ws = BLK().weekStats(st, today);
-    h += `<h2 class="sub-h">Ten tydzień</h2><section class="card wsum"><dl class="wsum-dl"><div><dt>Biegi</dt><dd><b>${ws.runs}</b>/${BLK().WEEK_RUNS}</dd></div><div><dt>Wspinanie</dt><dd><b>${ws.climbs}</b>/${BLK().WEEK_CLIMBS}</dd></div><div><dt>Kilometry</dt><dd><b>${BLK().fmtKm(ws.km)}</b></dd></div>` +
+    h += `<h2 class="sub-h">Ten tydzień</h2><section class="card wsum"><dl class="wsum-dl"><div><dt>${ws.calf ? 'Biegi i marsze' : 'Biegi'}</dt><dd><b>${ws.runs}</b>/${BLK().WEEK_RUNS}</dd></div><div><dt>Wspinanie</dt><dd><b>${ws.climbs}</b>/${BLK().WEEK_CLIMBS}</dd></div><div><dt>Kilometry</dt><dd><b>${BLK().fmtKm(ws.km)}</b></dd></div>` +
       `<div><dt>Pełny tydzień</dt><dd>${ws.full ? 'zaliczony' : '+' + BLK().WEEK_PTS + ' pkt'}</dd></div></dl><button type="button" class="chip-btn" data-act="tab" data-v="tydzien">Plan tygodnia</button></section>`;
     h += `<div class="stats stats-3"><div class="stat"><b>${BLK().fmtKm(prog.km || 0)}</b><span>km biegu łącznie</span></div><div class="stat"><b>${prog.climbs || 0}</b><span>${plural(prog.climbs || 0, 'wspinanie', 'wspinania', 'wspinań')}</span></div><div class="stat"><b>${(prog.chDone || []).length}</b><span>zaliczone wyzwania</span></div></div>`;
     if (API.challengesHTML) h += `<h2 class="sub-h">Wyzwania tygodnia</h2>${API.challengesHTML(BLK().challenges(st, BLK().weekStart(today)), {})}<h2 class="sub-h">Rekordy</h2>${API.recordsHTML(st, today)}`;
@@ -273,7 +280,7 @@ function progressHTML(st, today, prog) {
   });
   h += '</ul>';
   h += weightCardHTML(st, today);
-  h += `<h2 class="sub-h">Ból po sesjach</h2>${painChartHTML(st, today)}`;
+  h += `<h2 class="sub-h">Ból barku po sesjach</h2>${painChartHTML(st, today)}`;
   // progi
   const ph = st.phase;
   h += `<h2 class="sub-h" id="gates-h">Przejście do następnej fazy</h2><section class="card gates-card">`;
@@ -295,9 +302,10 @@ ${BLK() ? `<tr><td>Ocena wysiłku albo bólu przy bloku</td><td>+${BLK().RATE_PT
 <tr><td>Lekki dzień</td><td>${PL.SPTS.lekki}</td></tr>
 <tr><td>Trening siłowy</td><td>${PL.SPTS.sila}</td></tr>
 <tr><td>Drabinka zwisów (Faza 4)</td><td>${PL.SPTS.drabinka}</td></tr>
+<tr><td>Rehabilitacja łydki</td><td>${PL.SPTS.lydka}</td></tr>
 <tr><td>Przerwana sesja</td><td>połowa</td></tr>
 <tr><td>Ocena bólu po sesji (każda wartość, także wysoka)</td><td>+${PL.PAIN_PTS}</td></tr>
-<tr><td>Poranna ocena barku</td><td>+${PL.MORNING_PTS}</td></tr>
+<tr><td>Poranna ocena barku albo łydki</td><td>+${PL.MORNING_PTS}</td></tr>
 <tr><td>Dni z rzędu (każdy trening): ${PL.STREAK.map(x => x[0]).join(', ')}</td><td>${PL.STREAK.map(x => '+' + x[1]).join(', ')}</td></tr>
 <tr><td>Powrót po co najmniej 5 dniach przerwy</td><td>+${PL.COMEBACK_PTS}</td></tr>
 <tr><td>Nowa faza po spełnieniu progów</td><td>${[2, 3, 4, 5].map(p => '+' + PL.PHASE_PTS[p]).join(', ')}</td></tr>
@@ -505,7 +513,7 @@ function planHTML(st, today, prog, ui, sync) {
 <label class="check"><input type="checkbox" id="rs-wipe"${ui.rsWipe ? ' checked' : ''}><span>Wyczyść też historię i punkty</span></label>`;
   if (ui.confirm) {
     const d = when === 'today' ? today : when === 'tomorrow' ? t1 : (ui.rsDate || t1);
-    h += `<div class="confirm" role="alertdialog" aria-labelledby="rs-q"><p id="rs-q"><b>Na pewno?</b> Faza 1 zacznie się ${d === today ? 'dziś' : esc(PL.longDate(d))}${ui.rsWipe ? '. Historia rehabilitacji i jej punkty zostaną usunięte na wszystkich urządzeniach. Pomiary wagi i bloki treningowe zostają.' : ', a historia i punkty zostaną.'}</p><div class="choices"><button type="button" class="chip-btn ${ui.rsWipe ? 'danger' : 'primary'}" data-act="restart-do">Tak, zacznij od nowa</button><button type="button" class="chip-btn" data-act="restart-cancel">Anuluj</button></div></div>`;
+    h += `<div class="confirm" role="alertdialog" aria-labelledby="rs-q"><p id="rs-q"><b>Na pewno?</b> Faza 1 zacznie się ${d === today ? 'dziś' : esc(PL.longDate(d))}${ui.rsWipe ? '. Historia rehabilitacji barku i jej punkty zostaną usunięte na wszystkich urządzeniach. Pomiary wagi i bloki treningowe zostają, łydka też.' : ', a historia i punkty zostaną.'}</p><div class="choices"><button type="button" class="chip-btn ${ui.rsWipe ? 'danger' : 'primary'}" data-act="restart-do">Tak, zacznij od nowa</button><button type="button" class="chip-btn" data-act="restart-cancel">Anuluj</button></div></div>`;
   } else h += `<button type="button" class="go" data-act="restart-ask">Zacznij od nowa</button>`;
   h += '</section>';
   // etap ręcznie
@@ -575,6 +583,8 @@ function journalHTML(st, today, prog, ui) {
   if (BLK()) BLK().entries(st).forEach(x => { add(x.d).b.push(x); });
   PL.weightEntries(st).forEach(x => { add(x.d).w = x.kg; });
   Object.keys(st.morning).forEach(d => { add(d).m = st.morning[d]; });
+  const am = (st.calf && st.calf.am) || {};
+  Object.keys(am).forEach(d => { add(d).c = am[d]; });
   Object.keys(st.props || {}).forEach(id => { if (st.props[id].s === 'ok') add(st.props[id].d); });
   const list = Object.keys(days).filter(d => d <= today).sort().reverse();
   h += '<h2 class="sub-h">Wpisy</h2>';
@@ -585,6 +595,7 @@ function journalHTML(st, today, prog, ui) {
     x.s.sort((a, b) => (a.e.at || 0) - (b.e.at || 0));
     let li = `<li class="jr-day"><h3 class="jr-d">${esc(cap(relDay(d, today)))}${d >= PL.addDays(today, -1) ? ' <small>' + esc(dayMon(d)) + '</small>' : ''}</h3><ul class="hist">`;
     if (x.m) li += `<li><span class="h-s">Poranna ocena</span><span class="h-m ${MORNING_LV[x.m]}">${esc(MORNING_TXT[x.m])}</span></li>`;
+    if (x.c) li += `<li><span class="h-s">Poranna ocena</span><span class="h-m ${x.c === 'bad' ? 'bad' : 'ok'}">${x.c === 'bad' ? 'łydka bardziej napięta' : 'łydka jak zwykle'}</span></li>`;
     x.s.forEach(r => {
       const pv = r.e.pain != null ? `<span class="h-p ${painLevel(r.e.pain)}">ból ${r.e.pain}</span>` : '<span class="h-p">bez oceny</span>';
       const mins = r.e.dur ? Math.max(1, Math.round(r.e.dur / 60)) + ' min' : '';
@@ -614,6 +625,7 @@ const MENU = [
   ['waga', 'Waga', 'Pomiary, średnia z 7 dni i cel'],
   ['atlas', 'Atlas ćwiczeń', 'Wszystkie ćwiczenia w ruchu'],
   ['plan', 'Rehabilitacja barku', 'Faza, start od nowa, progi i zasady bólu'],
+  ['lydka', 'Rehabilitacja łydki', 'Ćwiczenia po rehabilitacji barku, marsze zamiast biegów'],
   ['ustawienia', 'Ustawienia', 'Konto, kopia zapasowa, dźwięk']
 ];
 function moreHTML(st, today, ui) {
@@ -622,6 +634,7 @@ function moreHTML(st, today, ui) {
     let sub = m[2];
     if (m[0] === 'waga') { const ws = PL.weightStats(st, today); if (ws) sub = 'Średnia z 7 dni: ' + kg1(ws.avg) + ' kg'; }
     if (m[0] === 'plan') sub = PL.PHASES[st.phase].name + ' · start od nowa, progi, zasady bólu';
+    if (m[0] === 'lydka' && API.calfSum) sub = API.calfSum(st, today) || sub;
     if (m[0] === 'projekty' && BLK()) { const pl = BLK().projectList(st); if (pl.active.length || pl.sent.length) sub = pl.active.length + ' w trakcie · ' + pl.sent.length + ' ' + plural(pl.sent.length, 'przejdzony', 'przejdzone', 'przejdzonych'); }
     if (m[0] === 'ustawienia' && ui && ui.acct) sub = 'Zalogowano: ' + ui.acct.email;
     h += `<li><button type="button" class="menu-i card" data-act="tab" data-v="${m[0]}"><span class="menu-t"><b>${esc(m[1])}</b><small>${esc(sub)}</small></span>${ICON.chev}</button></li>`;
@@ -684,7 +697,7 @@ function settingsHTML(st, today, ui, sync) {
   return h;
 }
 
-const API = { rtag, levelLine, headChip, todayHTML, journalHTML, cap, dayMon, plural, subHead, tape, progressHTML, weightHTML, weightChart, weightReadout, planHTML, moreHTML, settingsHTML, gtag, bar, gradeLine, dni, painLevel, kg1, relDay, ICON, esc };
+const API = { painChartHTML, longNoDay, rtag, levelLine, headChip, todayHTML, journalHTML, cap, dayMon, plural, subHead, tape, progressHTML, weightHTML, weightChart, weightReadout, planHTML, moreHTML, settingsHTML, gtag, bar, gradeLine, dni, painLevel, kg1, relDay, ICON, esc };
 G.VIEWS = API;
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

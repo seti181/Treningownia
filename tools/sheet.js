@@ -22,6 +22,7 @@ const css = `
 .mat{fill:#cfe0d8;stroke:#9fc0b2;stroke-width:.6}
 .scale{fill:#dfe5e2;stroke:#8f9b95;stroke-width:.8}
 .disp{fill:#2a3530}
+.pack{fill:#84b2d4;stroke:#4f7fa3;stroke-width:.9}
 .bar{stroke:#5c6863;stroke-linecap:round}
 .band{stroke:#e3a008;stroke-linecap:round}
 .cable{stroke:#5c6863}

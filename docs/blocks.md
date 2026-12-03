@@ -9,12 +9,13 @@ Code: `src/blocks.js` (logic, `window.BLOCKS`), `src/blocks-views.js` (screens, 
 | Track (`t`) | Name | Tape | Colour | Points |
 |---|---|---|---|---|
 | `bieg` | Bieg | B | `--p2` | 15 |
+| `marsz` | Marsz | M | `--p0` | 10 |
 | `wspin` | Wspinanie | W | `--p4` | 15 |
 | `palce` | Palce | P | `--p3` | 12 |
 | `sila` | Siła | S | `--accent` | 12 |
 | `rozc` | Rozciąganie | R | `--p1` | 6 |
 
-- +2 for rating effort (1–10) or shoulder pain (0–10) on the entry. An interrupted timed block earns half.
+- +2 for rating effort (1–10) or pain (0–10; shoulder, or calf on runs and marches while calf rehab is on) on the entry. An interrupted timed block earns half.
 - Weekly challenges and personal records (below).
 - The day streak and its bonuses count every training day: rehab sessions and blocks.
 - Badges: first run, first climb, first finger session, full week, 50 km, 100 km, 10 climbs, first challenge, 10 challenges, first record, 10 records.
@@ -26,12 +27,14 @@ Code: `src/blocks.js` (logic, `window.BLOCKS`), `src/blocks-views.js` (screens, 
 - "Zacznij z zegarem" runs the segments in the player with the jogging, fast-running or walking animation (`trucht`, `bieg-szybko`, `marsz` in `ATLAS.MOVES`). At the end the run is logged with its time (or the measured leg), and "Dopisz dystans" opens the log form to add km and effort.
 - The 5 km test (`bieg-test5`): 10 min warm-up, then an open-ended test leg that ends on "Meta" (only this leg is timed), then a walk.
 - **Training paces** (`BLOCKS.paces`): from the latest believable 5 km test (4,9+ km, 2:30–15:00 per km, last 120 days). Zones as multiples of the test pace: easy 1,22–1,32, steady 1,12–1,18, tempo 1,04–1,08, interval 0,97–1,01, strides 0,88–0,94. Shown on run cards (`paceText`), in the library and on Postęp ("Tempa treningowe"). Without a test, easy runs say "na rozmowę" and the after-test blocks carry a note.
+- **Marches** (track `marsz`, kind `run`): "Marsz" 40 min and "Długi marsz" 55 min, logged with distance and time. Their own track keeps them out of km, pace, records, the running level and the predicted half marathon. "Marszobieg" (walk-jog) is a run. While calf rehab is on, they replace the runs in the plan (docs/calf.md).
 - Built-in runs: easy run 40 min, long run 55 min, strides, 5 km test; after the test: tempo (10 + 20 + 10 min), intervals 6 × 3 min with 2 min jog, progression run. The default week has easy runs only until the test (owner, 24 November 2026).
 
 ## Training cycle and progression proposals
 
 - `cycle = { start (Monday), build, recover }`, default 3 weeks build + 1 week recovery from the first Monday (`phaseOf`). Shown on Dziś and Tydzień ("Budowanie · tydzień 2 z 3"), changed on the Bloki page ("Cykl treningowy"; "bez cyklu" turns it off).
 - A recovery week: the km challenge target drops to 60% of the 4-week average, the long-run challenge is swapped out, no increases are proposed, and a run from the tempo zones in Mój tydzień (tempo, intervals, progression: `HARD_ZONE`) shows as "Bieg spokojny" that week (`dayItems`; a day changed by hand stays as it is).
+- While calf rehab is on there are no run proposals and no 5 km test, and the calf's own proposals come first, also in a recovery week (docs/calf.md).
 - **Proposals** (`proposals`, card "Propozycje" on Dziś, "Przyjmij" / "Nie teraz"). Nothing changes on its own; a declined proposal comes back after 7 days (`props[id] = { s, d, at, text }`); accepted ones change the block (like the editor) or the day plan and show in Dziennik as "Zmiana planu".
   - Hangboard: last 2 sessions of the block (since its last change) rated effort ≤ 6 and pain ≤ 2 → first 2 kg less weight off per step (while hanging with weight off), then +2 s per hang up to 15 s, then 20 mm → 15 mm at 10 s (the load is cleared, to be measured again). **After "Koniec rehabilitacji"** (owner, 25 November 2026): on 15 mm at 15 s with a measured load ≥ 0 → **+2 kg added** (a backpack, weighed on the bathroom scale) and back to 10 s, then +2 s per hang to 15 s, then +2 kg again; it stops at +10 kg (`HANG_ADD_MAX`) until the owner decides more. A fingers card with added weight ahead says "Plecak z obciążeniem: zważ go na wadze łazienkowej przed treningiem."
   - Strength blocks: last 2 sessions effort ≤ 6, pain ≤ 2 → +1 rep in every reps item, +5 s on holds (max 60 s).
@@ -114,6 +117,7 @@ Four per Monday–Sunday week, shown on Dziś (compact), Tydzień (for the week 
 | `dni5` | Pięć dni | 5 days with blocks | 15 |
 | `drogi` | Drogi | routes of the 4 weeks before + 10%, at least 15 | 15 |
 | `plan` | Plan bez pomijania | every planned block of the week done | 20 |
+| `lydka` | Łydka regularnie (only while calf rehab is on, instead of `km`) | every calf session of the week | 15 |
 
 - The two rotating ones come from `CH_POOL` by the week number counted from Monday 5 January 2026 (`i % 7` and `(i + 3) % 7`), so they change every week.
 - Targets come only from the 4 weeks before the week, so they don't move while the week runs. The +10% keeps the running volume growing at a safe rate.
@@ -169,7 +173,7 @@ week:   null | { 0..6: [blockId, …] }, weekAt   // null = DEFAULT_WEEK
 days:   { 'YYYY-MM-DD': { items: [ { k, b, skip? } ], at } }   // a changed day replaces the pattern for that date
 blog:   { 'YYYY-MM-DD': { <k>: entry | { del: true, at } } }
 block = { id, name, kind, t, min, km?, note, gap?, items?, rounds?: 2..10, roundRest?: 0..300, hiit?: true, at }
-entry = { b, t, kind, name, done: true, at, dur?, km?, sec?, rpe?, pain?, grade?, routes?, rl?: [ { g: grade, s: 'os' | 'fl' | 'rp' | 'pr', p?: projectId } ], place?, kg?: -100..60, mm?: 20 | 15, note?, partial? }
+entry = { b, t, kind, name, done: true, at, dur?, km?, sec?, rpe?, pain? (shoulder), cp? (calf), grade?, routes?, rl?: [ { g: grade, s: 'os' | 'fl' | 'rp' | 'pr', p?: projectId } ], place?, kg?: -100..60, mm?: 20 | 15, note?, partial? }
 hold item in a block: … kg? (target load set by an accepted proposal)
 ```
 

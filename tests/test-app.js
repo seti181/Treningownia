@@ -37,7 +37,7 @@ async function open(browser, o) {
     await page.screenshot({ path: OUT + 'v2-02-postep.png', fullPage: true });
     await go(page, 'wiecej');
     await page.screenshot({ path: OUT + 'v2-07-wiecej.png' });
-    check('1 more: six menu items, Projekty included', (await page.locator('#wiecej-in .menu-i').count()) === 6 && (await page.isVisible('#wiecej-in [data-v="projekty"]')));
+    check('1 more: seven menu items, Projekty and the calf rehab included', (await page.locator('#wiecej-in .menu-i').count()) === 7 && (await page.isVisible('#wiecej-in [data-v="projekty"]')) && (await page.isVisible('#wiecej-in [data-v="lydka"]')));
     await go(page, 'atlas'); await page.clock.runFor(1300);
     await page.screenshot({ path: OUT + 'v2-03-atlas.png' });
     check('1 atlas under Więcej: tab Więcej selected', (await page.getAttribute('#tb-wiecej', 'aria-selected')) === 'true' && (await page.isVisible('#tab-atlas')));
@@ -117,7 +117,7 @@ async function open(browser, o) {
     // wyszukiwanie: bez polskich znaków, odmiana, kategoria, brak wyników, czyszczenie
     const shown = () => page.evaluate(() => [...document.querySelectorAll('#tab-atlas .card')].filter(c => !c.hidden).map(c => c.dataset.id));
     await page.fill('#atlas-q', 'lydki'); await page.clock.runFor(300);
-    check('4 search "lydki" finds the calf stretch', (await shown()).join() === 'r-lydki', (await shown()).join());
+    check('4 search "lydki" finds the calf stretch and the 12 calf rehab exercises', (await shown()).length === 13 && (await shown()).includes('r-lydki') && (await shown()).includes('lydka-2n'), (await shown()).join());
     await page.fill('#atlas-q', 'pompki'); await page.clock.runFor(300);
     check('4 search "pompki" finds the push-ups (word stem)', (await shown()).includes('pompka-klasyczna') && (await shown()).includes('kolka-pompka'));
     await page.fill('#atlas-q', 'core'); await page.clock.runFor(300);
@@ -125,7 +125,7 @@ async function open(browser, o) {
     await page.fill('#atlas-q', 'qqq'); await page.clock.runFor(300);
     check('4 no results: message', /Brak ćwiczeń/.test(await page.textContent('#atlas-empty')) && (await page.isVisible('#atlas-empty')));
     await page.click('#atlas-x'); await page.clock.runFor(100);
-    check('4 clear: everything back, 12 category chips', (await shown()).length > 50 && (await page.locator('#tab-atlas .chips li:not([hidden])').count()) === 12);
+    check('4 clear: everything back, 13 category chips', (await shown()).length > 50 && (await page.locator('#tab-atlas .chips li:not([hidden])').count()) === 13);
     await page.click('[data-ex="kolka-z-nogami"]'); await page.clock.runFor(1500);
     check('4 single exercise from the atlas opens the player', (await page.textContent('#pl-ex')) === 'Ćwiczenie z atlasu' && /Podciąganie na kółkach/.test(await page.textContent('#pl-name')));
     await page.screenshot({ path: OUT + 'v2-30-single.png' });

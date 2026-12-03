@@ -11,12 +11,14 @@ const SRC = path.join(ROOT, 'src');
 const DIST = path.join(ROOT, 'dist');
 const A = require(path.join(SRC, 'core.js'));
 const PLANJS = require(path.join(SRC, 'plan.js'));
+require(path.join(SRC, 'calf.js'));
 require(path.join(SRC, 'blocks.js'));
 const VIEWS = require(path.join(SRC, 'views.js'));
 require(path.join(SRC, 'blocks-views.js'));
+require(path.join(SRC, 'calf-views.js'));
 const read = f => fs.readFileSync(path.join(SRC, f), 'utf8');
-// Kolejność ma znaczenie: każdy plik korzysta z tego, co wystawiły poprzednie (window.ATLAS, PLAN, BLOCKS, STORE, VIEWS, CONFIG, CLOUD).
-const SCRIPTS = ['core.js', 'ui.js', 'plan.js', 'blocks.js', 'store.js', 'views.js', 'blocks-views.js', 'config.js', 'sync.js', 'trainer.js'];
+// Kolejność ma znaczenie: każdy plik korzysta z tego, co wystawiły poprzednie (window.ATLAS, PLAN, CALF, BLOCKS, STORE, VIEWS, CONFIG, CLOUD).
+const SCRIPTS = ['core.js', 'ui.js', 'plan.js', 'calf.js', 'blocks.js', 'store.js', 'views.js', 'blocks-views.js', 'calf-views.js', 'config.js', 'sync.js', 'trainer.js'];
 SCRIPTS.concat(['sw.js']).forEach(f => { if (/<\/script/i.test(read(f))) throw new Error('script close tag inside ' + f); });
 const playerCss = read('player.css');
 const BUILD_DAY = '2026-11-12';
@@ -28,7 +30,8 @@ const PH = [
   { ph: 1, id: 'faza-1', tape: 'F1', chip: 'Izometria', name: 'Faza 1 · Izometria', meta: 'Codziennie, 2× dziennie, co najmniej 6 h przerwy · ok. 7 dni treningowych', c: '--p1' },
   { ph: 2, id: 'faza-2', tape: 'F2', chip: 'Siła w ruchu', name: 'Faza 2 · Siła w ruchu', meta: '3× w tygodniu, z dniem przerwy, lekkie dni pomiędzy · ok. 3 tygodnie', c: '--p2' },
   { ph: 3, id: 'faza-3', tape: 'F3', chip: 'Cięższe ciągnięcie', name: 'Faza 3 · Cięższe ciągnięcie i praca nad głową', meta: '3× w tygodniu · ok. 3 tygodnie', c: '--p3' },
-  { ph: 4, id: 'faza-4', tape: 'F4', chip: 'Podciąganie', name: 'Faza 4 · Powrót do podciągania', meta: 'Drabinka zwisów na kółkach 2× w tygodniu · szczebel wyżej po 2 sesjach bez bólu · ok. 3 tygodnie', c: '--p4' }
+  { ph: 4, id: 'faza-4', tape: 'F4', chip: 'Podciąganie', name: 'Faza 4 · Powrót do podciągania', meta: 'Drabinka zwisów na kółkach 2× w tygodniu · szczebel wyżej po 2 sesjach bez bólu · ok. 3 tygodnie', c: '--p4' },
+  { ph: 'lydka', id: 'ruchy-lydka', tape: 'Ł', chip: 'Łydka', name: 'Łydka · rehabilitacja', meta: 'Wspięcia na palce od dwóch nóg do jednej, potem ciężar i podskoki · wtorek, czwartek, sobota', c: '--p2' }
 ];
 
 const ICO = {
@@ -151,6 +154,7 @@ const player = `<div id="player" class="player" role="dialog" aria-modal="true" 
 <label class="dn-note" id="dn-note-wrap"><span>Notatka, jeśli coś zauważyłeś (opcjonalnie)</span><input type="text" id="dn-note" maxlength="140" autocomplete="off" placeholder="np. zwis ciągnął pod pachą"></label>
 <p class="dn-saved" id="dn-saved"></p>
 <button type="button" class="go" data-pl="runlog" id="dn-runlog" hidden>Dopisz dystans</button>
+<button type="button" class="go" data-pl="calf" id="dn-calf" hidden>Dalej: łydka</button>
 <button type="button" class="go" data-pl="close">Gotowe</button>
 </div></div>
 <div class="pl-sheet" id="pl-sheet" hidden><div class="pl-sheet-in" role="alertdialog" aria-modal="true" aria-labelledby="sh-t" aria-describedby="sh-d">
@@ -258,6 +262,7 @@ ${moveSection}
 </div>
 </section>
 ${panel('plan', 'wiecej')}
+${panel('lydka', 'wiecej')}
 ${panel('ustawienia', 'wiecej')}
 ${panel('bloki', 'wiecej')}
 ${panel('projekty', 'wiecej')}

@@ -5,7 +5,7 @@ const A = window.ATLAS, PL = window.PLAN, V = window.VIEWS, S = window.STORE;
 const pl = document.getElementById('player');
 // Panele budowane z widoków (Atlas to gotowa treść z budowania).
 const panels = {};
-['dzis', 'tydzien', 'dziennik', 'postep', 'wiecej', 'waga', 'plan', 'ustawienia', 'bloki', 'blok', 'wpis', 'projekty'].forEach(k => { panels[k] = document.getElementById(k + '-in'); });
+['dzis', 'tydzien', 'dziennik', 'postep', 'wiecej', 'waga', 'plan', 'ustawienia', 'bloki', 'blok', 'wpis', 'projekty', 'lydka'].forEach(k => { panels[k] = document.getElementById(k + '-in'); });
 const hdr = document.getElementById('hdr-prog');
 if (!A || !PL || !V || !S || !pl || !panels.dzis) return;
 
@@ -133,7 +133,7 @@ async function doLogin(email, password) {
 // ================= zakładki i widoki =================
 // Pasek zakładek; podstrony z Więcej podświetlają zakładkę Więcej.
 const TABS = ['dzis', 'tydzien', 'dziennik', 'postep', 'wiecej'];
-const SUB = { waga: 'wiecej', atlas: 'wiecej', plan: 'wiecej', ustawienia: 'wiecej', bloki: 'wiecej', blok: 'wiecej', projekty: 'wiecej', wpis: '' };
+const SUB = { waga: 'wiecej', atlas: 'wiecej', plan: 'wiecej', ustawienia: 'wiecej', bloki: 'wiecej', blok: 'wiecej', projekty: 'wiecej', lydka: 'wiecej', wpis: '' };
 const PAGES = TABS.concat(Object.keys(SUB));
 // Zakładka podświetlona dla strony: wpis należy do strony, z której go otwarto.
 function topOf(name) {
@@ -142,13 +142,13 @@ function topOf(name) {
   return SUB[name] || 'dzis';
 }
 let tab = 'dzis', shownDay = today();
-const stale = { dzis: true, tydzien: true, dziennik: true, postep: true, wiecej: true, waga: true, plan: true, ustawienia: true, bloki: true, blok: true, wpis: true, projekty: true };
+const stale = { dzis: true, tydzien: true, dziennik: true, postep: true, wiecej: true, waga: true, plan: true, ustawienia: true, bloki: true, blok: true, wpis: true, projekty: true, lydka: true };
 // Szkice formularzy trzymane poza DOM: panel może się przerysować w trakcie pisania (zapis, dane z innego urządzenia).
 const ui = {
   rsWhen: 'today', rsDate: '', rsWipe: false, confirm: false, stPhase: 0, stDay: 0, stRung: 0, sound: 'voice', hasVoice: false,
   wToday: '', wEdit: false, wErr: '', wRange: 30, wAll: false, wDel: '', wDate: '', wKg: '', wGoal: null,
   jAll: false, lEmail: '', lErr: '', lBusy: false, bk: null, bkErr: '',
-  wkOff: 0, wkOpen: '', wkMove: '', wkAdd: '', lg: null, patAdd: -1, blDel: '', blNew: false, ed: null, edAdd: false, edErr: ''
+  wkOff: 0, wkOpen: '', wkMove: '', wkAdd: '', lg: null, patAdd: -1, blDel: '', blNew: false, ed: null, edAdd: false, edErr: '', calfLv: 0, calfAsk: false
 };
 function renderPanel(name) {
   const box = panels[name];
@@ -172,6 +172,7 @@ function renderPanel(name) {
   else if (name === 'bloki') box.innerHTML = V.libraryHTML(state, ui);
   else if (name === 'blok') box.innerHTML = V.editorHTML(state, ui);
   else if (name === 'projekty') box.innerHTML = V.projectsHTML(state, t, ui);
+  else if (name === 'lydka') box.innerHTML = V.calfHTML(state, t, ui);
   else if (name === 'wpis') box.innerHTML = V.logFormHTML(state, t, ui);
   else if (name === 'dziennik') box.innerHTML = V.journalHTML(state, t, prog, ui);
   else if (name === 'postep') box.innerHTML = V.progressHTML(state, t, prog);
@@ -456,10 +457,19 @@ document.addEventListener('click', e => {
   }
 });
 // ---------- bloki treningowe ----------
-const BL = window.BLOCKS;
+const BL = window.BLOCKS, CALF = window.CALF;
 function blockAction(act, b, t) {
   const d = b.dataset.d, k = b.dataset.k;
   switch (act) {
+    // rehabilitacja łydki
+    case 'calf-start': CALF.actStart(state, b.dataset.v, t, now()); Object.assign(ui, { calfLv: 0, calfAsk: false }); commit(); toast('Łydka: poziom 1. Biegi zamienione na marsze.'); focusIn('.go'); focusIn('[data-act="start"][data-s="lydka"]'); return true;
+    case 'calf-no': CALF.actDismiss(state, now()); commit(); toast('Znajdziesz to w Więcej → Rehabilitacja łydki'); focusIn('.wq-i, .go'); return true;
+    case 'calf-am': withGain(() => CALF.setMorning(state, t, b.dataset.v, now()), 'Poranna ocena zapisana'); focusIn('.go'); return true;
+    case 'calf-set': { const lv = ui.calfLv || CALF.status(state, t).lv; CALF.actLevel(state, lv, now()); ui.calfLv = 0; commit(); toast('Łydka: poziom ' + lv + ', ' + CALF.LEVELS[lv - 1].name.toLowerCase()); return true; }
+    case 'calf-run': CALF.actRun(state, t, now()); commit(); toast('Od dziś marszobieg zamiast biegów'); focusIn('.go'); return true;
+    case 'calf-march': CALF.actMarch(state, now()); commit(); toast('Znów marsze zamiast biegów'); focusIn('.go'); return true;
+    case 'calf-ask': ui.calfAsk = b.dataset.v === '1'; renderPanel('lydka'); focusIn(ui.calfAsk ? '[data-act="calf-end"]' : '[data-act="calf-ask"]'); return true;
+    case 'calf-end': CALF.actEnd(state, t, now()); ui.calfAsk = false; commit(); toast('Rehabilitacja łydki zakończona: biegi wracają do planu'); focusIn('[data-act="calf-start"]'); return true;
     case 'b-start': startBlock(d, k, b); return true;
     case 'b-log': openLog(d, k); return true;
     case 'b-skip': BL.skipItem(state, d, k, b.dataset.v === '1', now()); ui.wkOpen = ''; commit(); toast(b.dataset.v === '1' ? 'Pominięte' : 'Przywrócone'); return true;
@@ -551,7 +561,7 @@ function blockAction(act, b, t) {
     case 'pj-del-yes': { const p = BL.getProject(state, b.dataset.v); BL.deleteProject(state, b.dataset.v, now()); ui.pjDel = ''; if (ui.pj && ui.pj.id === b.dataset.v) ui.pj = null; commit(); toast('Projekt usunięty' + (p ? ': ' + p.name : '')); focusIn('[data-act="pj-new"]'); return true; }
     case 'bl-new': ui.blNew = b.dataset.v === '1'; renderPanel('bloki'); focusIn(ui.blNew ? '[data-act="bl-new-t"]' : '[data-act="bl-new"]'); return true;
     case 'bl-new-t': {
-      const tr = b.dataset.v, kind = tr === 'bieg' ? 'run' : tr === 'wspin' ? 'climb' : 'timed';
+      const tr = b.dataset.v, kind = tr === 'bieg' || tr === 'marsz' ? 'run' : tr === 'wspin' ? 'climb' : 'timed';
       ui.blNew = false;
       openEditor({ id: null, name: '', t: tr, kind, min: kind === 'timed' ? 0 : 45, note: '', gap: 30, items: [] });
       return true;
@@ -584,7 +594,7 @@ function blockAction(act, b, t) {
 }
 function startBlock(d, k, btn) {
   const it = BL.dayItems(state, d).find(x => x.k === k);
-  const b = it && BL.getBlock(state, it.b);
+  const b = it && BL.dayBlock(state, d, it.b);
   if (!b || (b.kind !== 'timed' && b.kind !== 'run') || !b.items || !b.items.length) { openLog(d, k); return; }
   audioInit();
   openPlayer(BL.sessionOf(b, k), d, false, btn);
@@ -595,12 +605,12 @@ function openLog(d, k, adhoc) {
   const e = k ? BL.entryOf(state, d, k) : null;
   if (e) bid = e.b;
   else if (k) { const it = BL.dayItems(state, d).find(x => x.k === k); bid = it ? it.b : null; }
-  if (!bid) bid = adhoc ? 'bieg-spokojny' : null;
+  if (!bid) bid = adhoc ? (BL.calfPhase(state) === 'rehab' ? 'marsz' : 'bieg-spokojny') : null;
   if (!bid) return;
-  const f = { km: '', time: '', min: '', rpe: null, pain: null, grade: '', routes: '', place: null, note: '', rl: [], rg: state.climbBase || '6a', rs: 'rp', rp: '', kg: '', dir: 'off' };
+  const f = { km: '', time: '', min: '', rpe: null, pain: null, cp: null, grade: '', routes: '', place: null, note: '', rl: [], rg: state.climbBase || '6a', rs: 'rp', rp: '', kg: '', dir: 'off' };
   if (e) Object.assign(f, {
     km: e.km ? BL.fmtKm(e.km) : '', time: e.sec ? BL.fmtDur(e.sec) : '', min: e.dur && !e.sec ? String(Math.max(1, Math.round(e.dur / 60))) : '',
-    rpe: e.rpe == null ? null : e.rpe, pain: e.pain == null ? null : e.pain, grade: e.grade || '', routes: e.routes ? String(e.routes) : '', place: e.place || null, note: e.note || '',
+    rpe: e.rpe == null ? null : e.rpe, pain: e.pain == null ? null : e.pain, cp: e.cp == null ? null : e.cp, grade: e.grade || '', routes: e.routes ? String(e.routes) : '', place: e.place || null, note: e.note || '',
     rl: e.rl ? e.rl.map(r => (r.p ? { g: r.g, s: r.s, p: r.p } : { g: r.g, s: r.s })) : []
   });
   if (f.rl.length) f.rg = f.rl[f.rl.length - 1].g;
@@ -621,12 +631,12 @@ function closeLog() {
 function saveLog() {
   const lg = ui.lg;
   if (!lg) return;
-  const b = BL.getBlock(state, lg.b);
+  const b = BL.dayBlock(state, lg.d, lg.b);
   const t = today();
   const fail = (code, q) => { lg.err = code; renderPanel('wpis'); focusIn(q); };
   if (!b) { fail('b', '#lg-b'); return; }
   if (lg.adhoc && (!DATE.test(lg.d) || lg.d > t)) lg.d = t;
-  const f = lg.f, data = { rpe: f.rpe == null ? undefined : f.rpe, pain: f.pain == null ? undefined : f.pain, note: (f.note || '').trim().slice(0, 200) };
+  const f = lg.f, data = { rpe: f.rpe == null ? undefined : f.rpe, pain: f.pain == null ? undefined : f.pain, cp: f.cp == null ? undefined : f.cp, note: (f.note || '').trim().slice(0, 200) };
   if (b.kind === 'run') {
     const km = f.km ? BL.parseKm(f.km) : null, sec = f.time ? BL.parseTime(f.time) : null;
     if (f.km && km == null) { fail('km', '#lg-km'); return; }
@@ -845,7 +855,12 @@ document.addEventListener('change', e => {
     const ph = state.phase, len = (PL.GATES[ph] || []).length, g = state.gates[ph] || [];
     state.gates[ph] = Array.from({ length: len }, (x, j) => (j === +n.dataset.i ? n.checked : !!g[j]));
     commit();
-  } else if (n.name === 'rs-when') {
+  } else if (n.dataset && n.dataset.act === 'calf-check') {
+    const was = state.calf.checks || [];
+    Object.assign(state.calf, { checks: CALF.CHECKS.map((x, j) => (j === +n.dataset.i ? n.checked : !!was[j])), at: now() });
+    commit();
+  } else if (n.id === 'calf-lv') ui.calfLv = +n.value;
+  else if (n.name === 'rs-when') {
     ui.rsWhen = n.value;
     const d = $('rs-date');
     if (d) d.hidden = n.value !== 'date';
@@ -1098,10 +1113,11 @@ function setInert(v) {
 
 function startSession(sid, btn) {
   const t = today(), dp = PL.dayPlan(t, state);
-  const s = dp.sessions.find(x => x.id === sid);
+  // łydkę można zrobić także poza jej dniem (przycisk na stronie łydki) i przed startem planu barku
+  const s = dp.sessions.find(x => x.id === sid) || (sid === CALF.SID ? CALF.session(state, t, true) : null);
   if (!s) return;
   audioInit();
-  openPlayer(s, t, dp.practice, btn);
+  openPlayer(s, t, dp.practice && sid !== CALF.SID, btn);
 }
 // Ćwiczenie bez animacji: prosta plansza z ikoną rodzaju treningu.
 const PLAIN_VB = '0 0 260 195';
@@ -1347,6 +1363,27 @@ const MSG = {
   warn: 'Żółte: następnym razem ten sam poziom i lżej, aż wróci zielone.',
   bad: 'Czerwone: przerwij ćwiczenie, które bolało, i cofnij się o krok. Ostry ból, przeskakiwanie albo mrowienie: skonsultuj się z fizjoterapeutą.'
 };
+// Łydka: po jej sesji oraz po marszach i biegach w trakcie jej rehabilitacji pytanie o ból dotyczy łydki, nie barku.
+const MSG_CALF = {
+  ok: 'Zielone: tak trzymaj.',
+  warn: 'Żółte: zostań na tym poziomie, aż ból spadnie do 3.',
+  bad: 'Czerwone: następnym razem poziom niżej. Trzask, obrzęk albo brak siły, żeby stanąć na palcach: idź do lekarza.'
+};
+const MSG_WALK = {
+  ok: 'Zielone: następnym razem tak samo.',
+  warn: 'Żółte: następnym razem krócej i wolniej.',
+  bad: 'Czerwone: zrób 2–3 dni przerwy. Trzask, obrzęk albo brak siły, żeby stanąć na palcach: idź do lekarza.'
+};
+function calfPain() {
+  if (P.session.run) return !!BL.calfMode(state, P.date);
+  return P.session.id === CALF.SID || (P.single && exOf(P.session.blocks[0].ex).ph === CALF.SID);
+}
+// Sesja łydki zaraz po tej sesji barku (null, gdy dziś jej nie ma albo już zrobiona).
+function nextCalf() {
+  if (P.practice || P.session.blockKey || P.session.id === CALF.SID) return null;
+  const ss = PL.dayPlan(P.date, state).sessions, i = ss.findIndex(s => s.id === CALF.SID);
+  return i > 0 && ss[i - 1].id === P.session.id && !PL.isDone(state, P.date, CALF.SID) ? ss[i] : null;
+}
 function logEntry() {
   if (P.session.blockKey) return BL.entryOf(state, P.date, P.session.blockKey);
   return state.log[P.date] && state.log[P.date][P.session.id];
@@ -1382,11 +1419,17 @@ function finish(partial) {
   el.done.querySelectorAll('[data-pain]').forEach(b => b.setAttribute('aria-pressed', 'false'));
   el.dnMsg.hidden = true;
   el.dnNote.value = '';
+  const calf = calfPain(), cs = nextCalf();
+  $('dn-q').textContent = calf ? 'Jak mocno bolała łydka?' : 'Jaki był najmocniejszy ból w trakcie?';
+  el.dnNote.placeholder = calf ? 'np. ciągnęło nad piętą' : 'np. zwis ciągnął pod pachą';
+  $('dn-calf').hidden = !cs;
+  if (cs) $('dn-calf').textContent = 'Dalej: łydka, ok. ' + Math.round(PL.seconds(cs) / 60) + ' min';
+  el.done.querySelector('[data-pl="close"]').classList.toggle('secondary', !!cs);
   $('dn-note-wrap').hidden = P.practice;
   el.dnSaved.textContent = P.single ? 'Ćwiczenia z atlasu się nie zapisują i nie dają punktów.'
     : P.practice ? 'Próba: nic się nie zapisuje. Plan zaczyna się ' + PL.longDate(state.start) + '.'
     : P.session.run ? 'Zapisane. Dopisz dystans, a policzę tempo.' : hangSaved() ? hangSaved() : P.session.blockKey ? 'Zapisane w dzienniku.'
-    : 'Zapisane. Jutro rano zapytam, jak bark po treningu.';
+    : 'Zapisane. Jutro rano zapytam, jak ' + (calf ? 'łydka' : 'bark') + ' po treningu.';
   const rl = $('dn-runlog'), he = P.practice ? null : hangEntry();
   if (rl) {
     rl.hidden = !((P.session.run || he) && !P.practice);
@@ -1420,10 +1463,10 @@ function paintGain() {
   if (P.redo) lines.push(['Ta sesja była już dziś zaliczona, punkty liczą się raz', '']);
   else if (e) {
     const rate = P.session.blockKey ? BL.RATE_PTS : PL.PAIN_PTS;
-    const base = entryPts(Object.assign({}, e, { pain: null, rpe: null }));
+    const base = entryPts(Object.assign({}, e, { pain: null, rpe: null, cp: null })), rated = e.pain != null || e.cp != null;
     lines.push([e.partial ? 'Przerwany trening (połowa)' : P.session.blockKey ? P.session.title : 'Sesja', '+' + base]);
-    lines.push(e.pain != null ? ['Ocena bólu', '+' + rate] : ['Oceń ból poniżej', '+' + rate + ' do zdobycia']);
-    let other = gain - base - (e.pain != null ? rate : 0);
+    lines.push(rated ? ['Ocena bólu', '+' + rate] : ['Oceń ból poniżej', '+' + rate + ' do zdobycia']);
+    let other = gain - base - (rated ? rate : 0);
     const w = newWins(before, after);
     w.ch.forEach(c => { lines.push(['Wyzwanie: ' + c.name, '+' + c.pts]); other -= c.pts; });
     w.rec.forEach(r => { lines.push(['Rekord: ' + r.name.toLowerCase(), '+' + r.pts]); other -= r.pts; });
@@ -1448,11 +1491,12 @@ function paintGain() {
 function setPain(v) {
   P.pain = v;
   el.done.querySelectorAll('[data-pain]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.pain === v ? 'true' : 'false'));
-  const lv = V.painLevel(v);
-  let text = MSG[lv];
+  const lv = V.painLevel(v), calf = calfPain();
+  let text = (!calf ? MSG : P.session.run ? MSG_WALK : MSG_CALF)[lv];
   if (!P.practice) {
     const e = logEntry();
-    if (e) { e.pain = v; if (P.session.blockKey) e.at = now(); }
+    if (e) { e[calf && P.session.run ? 'cp' : 'pain'] = v; if (P.session.blockKey) e.at = now(); }
+    if (P.session.id === CALF.SID && lv === 'ok') { const s = CALF.status(state, P.date); if (s.need) text += ' Dobre treningi z rzędu: ' + s.good + ' z ' + s.need + '.'; }
     if (P.session.ladder) text += ' ' + ladder(v);
     commit();
     paintGain();
@@ -1524,6 +1568,7 @@ pl.addEventListener('click', e => {
     case 'finish': el.sheet.hidden = true; P.paused = false; finish(true); break;
     case 'quit': closePlayer(); break;
     case 'close': flushNote(); closePlayer(); break;
+    case 'calf': { const s = nextCalf(); if (s) { flushNote(); openPlayer(s, P.date, false, P.returnFocus); } break; }
     case 'runlog': { flushNote(); const d = P.date, k = P.session.blockKey; closePlayer(); openLog(d, k); break; }
     case 'sound': {
       const order = plVoice ? ['voice', 'beep', 'off'] : ['beep', 'off'];

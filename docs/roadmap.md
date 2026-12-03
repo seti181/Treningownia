@@ -14,20 +14,21 @@ One app that:
 
 Targets: a **1:20 half marathon** (3:47 min/km) by late 2028 and **7c** in climbing by May 2027. Running and climbing are separate tracks in one week: about 3 runs and 3 climbs a week, Sunday always a climb, 6–7 training days with easier periods. The shoulder rehab is still on and keeps its rules (CLAUDE.md): no pull-ups or pulling blocks; straight-arm hangboard hangs are allowed.
 
-## Where things stand (30 November 2026)
+## Where things stand (3 December 2026)
 
 Live at https://seti181.github.io/Treningownia/ (public repository github.com/seti181/Treningownia). Every push to `main` runs the tests and publishes only if they pass.
 
-**Now:** the owner uses the app from 25 November 2026; the first check (30 November) was all OK, so nothing to tune yet (Next 1). The 5 km test falls in that time (mid-December), so the first strides proposal will show up on its own.
+**Now:** the owner uses the app from 25 November 2026; the first check (30 November) was all OK. The calf rehab was added on 3 December; while it is on, runs are marches, so the 5 km test and everything after it wait (Next 1 and 2).
 
 | Area | State | Docs |
 |---|---|---|
 | App shell: Treningownia, tabs Dziś / Tydzień / Dziennik / Postęp / Więcej, installable and offline (PWA), backup file | done | architecture.md |
 | Shoulder rehab: 5 phases, timed player with voice, morning check, pain rules, gates, breaks and restarts, 33 animated exercises; "Koniec rehabilitacji" switch (off until the owner flips it) | done | rehab.md |
+| Calf rehab: seven levels right after the shoulder session (Tue, Thu, Sat), proposals up and down, marches instead of runs, running checks, walk-jogs back to running, 12 animated exercises | done | calf.md |
 | Body weight: daily entry, 7-day average, chart, goal, pace per week, goal date, "losing too fast" note | done | weight.md |
 | Training blocks: library, default week (easy runs only until the 5 km test), planner (move, skip, add, other weeks), log form, block editor | done | blocks.md |
 | Animations for every exercise, including running and walking, in the player and the Atlas | done | blocks.md |
-| Atlas: search (no Polish letters needed, word stems) and 12 category chips (5 rehab phases; Palce, Siła, Drążek, HIIT, Core, Rozciąganie, Bieganie) | done | architecture.md, blocks.md |
+| Atlas: search (no Polish letters needed, word stems) and 13 category chips (5 rehab phases, Łydka; Palce, Siła, Drążek, HIIT, Core, Rozciąganie, Bieganie) | done | architecture.md, blocks.md |
 | Pull-up bar blocks (hang now, knee raises from rehab phase 4, pull-ups after rehab), HIIT and prison workouts (Tabata, circuit, "Trening więzienny"; max 2 a week, not the day before a long run), rounds in the player and editor | done | blocks.md |
 | Run player: timed segments with voice, 5 km test timed to "Meta", "Dopisz dystans"; training paces from the test | done | blocks.md |
 | Training cycle (3 weeks build + 1 recovery) and progression proposals the owner accepts or declines | done | blocks.md |
@@ -50,8 +51,8 @@ Items 1 to 4 are built and live (see the decision log). Item 5 was the "later an
 
 ## Next (to agree with the owner)
 
-1. **Keep using it** (first check on 30 November 2026: all OK), then tune when something comes up: points per block, challenge targets, proposal steps. Real phones may show things tests can't (voice, vibration, wake lock, installing).
-2. **The 5 km test (mid-December 2026):** the app proposes it after 6 logged runs. After it, strides and then tempo come as proposals (built 25 November 2026, docs/blocks.md); check the first steps with the owner once they appear.
+1. **Keep using it** (first check on 30 November 2026: all OK), then tune when something comes up: points per block, challenge targets, proposal steps, and the calf rehab doses (docs/calf.md says which numbers are ours). Real phones may show things tests can't (voice, vibration, wake lock, installing).
+2. **The 5 km test** (planned for mid-December 2026, now after the calf rehab): the app proposes it after 6 logged runs, but not while the calf rehab is on. After it, strides and then tempo come as proposals (built 25 November 2026, docs/blocks.md); check the first steps with the owner once they appear.
 3. **Race plan for the half marathon** (possibly Porto, September 2027): phases counted back from race day (base, build, peak, taper), weekly long-run and volume targets, race-pace sessions.
 
 ## Open questions
@@ -92,4 +93,5 @@ Items 1 to 4 are built and live (see the decision log). Item 5 was the "later an
 - 2026-11-25: hangboard added weight after rehab, with the owner's go: a backpack weighed on the bathroom scale (weights and dumbbells later); on 15 mm at 15 s → +2 kg and 10 s, then time to 15 s, up to +10 kg. Nothing of it shows while rehab is on.
 - 2026-11-30: pull-up bar and HIIT, at the owner's request: door-frame bar blocks (straight-arm hang now; hanging knee raises from rehab phase 4, since the owner says only a full pull-up still hurts but rehab is on; pull-ups after rehab), three HIIT blocks on the Siła track (Tabata, a 3-round circuit, and "Trening więzienny", the prison-style workout Claude picked: 4 rounds of burpees, push-ups, squats, lunges and a plank), full burpees, a warning for more than 2 HIIT a week or HIIT the day before a long run, no proposals for HIIT. New in the player and editor: rounds. 11 new animations. The owner confirmed the same day: knee raises stay locked until phase 4.
 - 2026-11-30: first check after five days of use: all OK, nothing to tune yet.
+- 2026-12-03: calf rehab built, with the owner's go: levels from the text the owner pasted, right after the shoulder session on Tuesday, Thursday and Saturday; runs become marches until the running checks pass, then walk-jogs; the 5 km test, run proposals, HIIT and calf stretches wait; climbing, fingers and strength unchanged. Marches are their own track (10 points, no running records). Which leg is picked in the app, so it stays out of the public code. Fixed on the way: "Wyczyść też historię" also deleted the climbing projects.
 - 2026-11-25: second security review. Fixed: `Object.prototype` names (`constructor`, `toString`) passed `sanitize()` as ids, tracks and keys, so a crafted backup broke points and crashed Dziś and Tydzień; a quote in reps text broke the focus restore when accepting a proposal (invalid CSS selector); a backup import can delete (deletion markers, a newer history wipe), which the app and docs denied: the confirmation now counts what would be removed. No HTML injection found in the new screens.

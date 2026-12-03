@@ -2,7 +2,7 @@
 
 ## Build (`tools/build.js`)
 
-- Inlines the scripts in this order, each in its own `<script>`: `core.js`, `ui.js`, `plan.js`, `blocks.js`, `store.js`, `views.js`, `blocks-views.js`, `config.js`, `sync.js`, `trainer.js`; plus `page.css` and `player.css`. It refuses to build if any source (or `sw.js`) contains `</script`.
+- Inlines the scripts in this order, each in its own `<script>`: `core.js`, `ui.js`, `plan.js`, `calf.js`, `blocks.js`, `store.js`, `views.js`, `blocks-views.js`, `calf-views.js`, `config.js`, `sync.js`, `trainer.js`; plus `page.css` and `player.css`. It refuses to build if any source (or `sw.js`) contains `</script`.
 - Prerenders the first frame of every atlas card and the Dziś panel for `BUILD_DAY`. The date is fixed so builds are reproducible; the app re-renders for the real date as soon as it loads.
 - Writes `dist/web/` (GitHub Pages publishes this folder):
   - `index.html`: the whole app in one file (`lang="pl"`, charset, viewport, `theme-color` for light and dark, manifest and icon links). Google Fonts load without blocking (`media="print" onload=…`), so a hanging network doesn't delay the page.
@@ -10,33 +10,35 @@
   - `sw.js`: `src/sw.js` with the version (a hash of the page, manifest and icons) and the file list filled in.
   - `icons/`: copied from `src/icons/`. The PNGs are drawn once by `npm run icons` (tools/icons.js, Playwright) and kept in git.
 - Also in build.js: the atlas phase sections (`PH`), the tab and player icons (`ICO`), the player markup, and the rehab plan document URL in the footer.
-- If you only have a built `index.html`: its ten inline `<script>` blocks are the ten source files, in order.
+- If you only have a built `index.html`: its twelve inline `<script>` blocks are the twelve source files, in order.
 
 ## Runtime modules
 
 | File | Exposes | Role |
 |---|---|---|
-| `core.js` | `window.ATLAS = { EX, MOVES, render, view, evalAt, stillTime, prep }` | animation engine, the 33 rehab exercises (`EX`, docs/rehab.md) and the 18 block exercises (`MOVES`, docs/blocks.md) |
+| `core.js` | `window.ATLAS = { EX, MOVES, render, view, evalAt, stillTime, prep }` | animation engine, the 45 rehab exercises (`EX`: 33 for the shoulder, docs/rehab.md, and 12 for the calf, docs/calf.md) and the block exercises (`MOVES`, docs/blocks.md) |
 | `ui.js` | nothing | atlas cards: about 30 fps, only visible cards, tap a card to pause it, global pause and ½× speed; skips drawing while `body.in-player` is set |
 | `plan.js` | `window.PLAN` | date helpers, rehab sessions and calendar, plan actions, points engine, weight helpers, `defaults()` |
+| `calf.js` | `window.CALF` | calf rehab: levels, sessions, proposals, running checks, back to running (docs/calf.md) |
 | `blocks.js` | `window.BLOCKS` | training blocks: tracks, catalogue, built-in blocks and week, day plan and changes, block log, points per entry, weekly challenges, personal records, time and pace (docs/blocks.md) |
 | `store.js` | `window.STORE` | the storage key, `sanitize`, `merge`, `canon`, backup file (`backup`, `readBackup`) |
 | `views.js` | `window.VIEWS` | pure HTML builders: header chip, Dziś, Dziennik, Postęp, Więcej, Waga (with the chart SVG), Rehabilitacja, Ustawienia |
 | `blocks-views.js` | adds to `window.VIEWS` | block cards on Dziś, the Tydzień planner, the log form, the library with Mój tydzień, the block editor |
+| `calf-views.js` | adds to `window.VIEWS` | calf questions on Dziś, the Rehabilitacja łydki page |
 | `config.js` | `window.CONFIG` | deployment settings: the Firebase project (`apiKey`, `projectId`); empty = no sync |
 | `sync.js` | `window.CLOUD = { create }` | Firebase Auth and Firestore over REST (docs/sync.md) |
 | `trainer.js` | nothing (IIFE) | navigation, event handling, the session player, forms, sounds and voice, wake lock, storage, sync, backup, service worker registration |
 | `sw.js` | (service worker) | offline cache (below) |
 
-core, plan, blocks, store, views, blocks-views, config and sync end with `if (typeof module !== 'undefined' && module.exports) module.exports = API;`, so tests and the build can `require()` them.
+core, plan, calf, blocks, store, views, blocks-views, calf-views, config and sync end with `if (typeof module !== 'undefined' && module.exports) module.exports = API;`, so tests and the build can `require()` them.
 
 ## Navigation
 
 - Tab bar (`TABS`): Dziś, Tydzień, Dziennik, Postęp, Więcej. Five tabs fill a 320px screen; anything new goes under Więcej or into an existing tab.
-- Pages under Więcej (`SUB`): `bloki`, `blok` (editor), `projekty`, `waga`, `atlas`, `plan` (Rehabilitacja barku), `ustawienia`. While one is open, the Więcej tab stays selected, and the page has a back button. `wpis` (the block log form) belongs to the page it was opened from (`topOf()`), and its back button returns there.
+- Pages under Więcej (`SUB`): `bloki`, `blok` (editor), `projekty`, `waga`, `atlas`, `plan` (Rehabilitacja barku), `lydka` (Rehabilitacja łydki), `ustawienia`. While one is open, the Więcej tab stays selected, and the page has a back button. `wpis` (the block log form) belongs to the page it was opened from (`topOf()`), and its back button returns there.
 - Every page is a `<section id="tab-<name>" role="tabpanel">`; rendered ones have a `<div id="<name>-in">`. The Atlas is static markup from the build. A new page needs all of: `panel()` in build.js, `panels` (top of trainer.js), `stale`, `SUB` and a line in `renderPanel()`; without `panels` it silently stays empty.
 - A `#hash` opens any page (`#waga`, `#ustawienia`); `#faza-2`, `#rozgrzewka` or `#ruchy-core` (and the other `ruchy-` categories) opens the Atlas at that section.
-- Atlas: a sticky bar with the search box (`#atlas-q`) and one scrolling row of 12 category chips (rehab phases plus Palce, Siła, Drążek, HIIT, Core, Rozciąganie, Bieganie); the animation buttons sit under the intro. Search (`filterAtlas` in trainer.js) matches every word against each card's `data-q` (name, internal id, dose, load, tips, category), without case or Polish letters, and by stem for words of 5+ letters (`łydki` finds `łydek`); it hides empty sections and their chips, says the count in an `aria-live` line, and Escape or × clears it. Arrow keys move along the tab bar (from a sub page they start at Więcej). Any element with `data-act="tab" data-v="<page>"` opens a page.
+- Atlas: a sticky bar with the search box (`#atlas-q`) and one scrolling row of 13 category chips (rehab phases, Łydka, then Palce, Siła, Drążek, HIIT, Core, Rozciąganie, Bieganie); the animation buttons sit under the intro. Search (`filterAtlas` in trainer.js) matches every word against each card's `data-q` (name, internal id, dose, load, tips, category), without case or Polish letters, and by stem for words of 5+ letters (`łydki` finds `łydek`); it hides empty sections and their chips, says the count in an `aria-live` line, and Escape or × clears it. Arrow keys move along the tab bar (from a sub page they start at Więcej). Any element with `data-act="tab" data-v="<page>"` opens a page.
 
 ## Controller (`trainer.js`)
 
@@ -61,6 +63,7 @@ core, plan, blocks, store, views, blocks-views, config and sync end with `if (ty
   climbBase: grade (default '6a'), runBase: 0..15, levelsAt: ms | 0,
   cycle: null | { start: Monday, build: 1..8, recover: 0..3 }, cycleAt: ms | 0, props: { id: { s: 'ok' | 'no', d, at, text } },
   rehabDone: null | 'YYYY-MM-DD', rehabDoneAt: ms | 0,
+  calf: { side, start, run, end, step, since, t0, checks, am, at },   // docs/calf.md; its sessions are in log[day].lydka
   updated: ms }
 ```
 
@@ -79,13 +82,14 @@ core, plan, blocks, store, views, blocks-views, config and sync end with `if (ty
   - Otherwise the newer `updated` wins, and logs, morning answers and events are combined from both sides (events de-duplicated, sorted, last 300 kept).
   - Weight is merged in both cases: for each day the later `at` wins, deletion markers included, and the goal follows the later `weightGoalAt`.
   - Blocks, days and the block log are merged in both cases too (per item, later `at` wins); the week pattern follows the later `weekAt`.
+  - Calf rehab is merged in both cases: settings by the later `at`, morning answers and calf sessions from both sides.
 - Compare states with `canon()` (sorted-key JSON), never with plain `JSON.stringify`.
 - Backup: Więcej → Ustawienia → Kopia zapasowa. "Zapisz kopię" downloads `treningownia-kopia-YYYY-MM-DD.json` = `{ app: 'treningownia', format: 1, exported, state }`; "Wyślij kopię" uses the share sheet where the phone supports sharing files. "Wczytaj kopię" reads a file (through `sanitize()`), shows a summary and, after a confirmation, merges it with `merge()`. The merge applies the file's deletion markers and a newer history wipe (`epoch`), so an import can remove things; `STORE.lossOf(local, merged)` counts them first and the confirmation warns ("Uwaga: wczytanie usunie z tego telefonu N pozycji … Wczytuj tylko własne kopie"). Your own backups normally remove nothing.
 - Size: everything lives in one document (Firestore allows 1 MiB). Years of daily entries stay far below that; keep bulky data (GPS tracks, photos) out of the state.
 
 ## Security
 
-- **CSP**: build.js puts a Content-Security-Policy `<meta>` in the page (GitHub Pages can't send headers). Scripts run only if their sha256 is in the list, which the build computes from the ten inline scripts, plus the font link's `onload` (`'unsafe-hashes'`). Data can go only to the page's own origin and the three Firebase endpoints (`connect-src`); styles from the page and Google Fonts. No inline `on…=` handlers, `eval` or new external hosts without adding them to `CSP` in build.js; a violation shows as a console error, which fails the Playwright tests. tests/test-pwa.js checks that an injected script and a request to another host are blocked.
+- **CSP**: build.js puts a Content-Security-Policy `<meta>` in the page (GitHub Pages can't send headers). Scripts run only if their sha256 is in the list, which the build computes from the inline scripts, plus the font link's `onload` (`'unsafe-hashes'`). Data can go only to the page's own origin and the three Firebase endpoints (`connect-src`); styles from the page and Google Fonts. No inline `on…=` handlers, `eval` or new external hosts without adding them to `CSP` in build.js; a violation shows as a console error, which fails the Playwright tests. tests/test-pwa.js checks that an injected script and a request to another host are blocked.
 - **Untrusted text**: everything from localStorage, the cloud or a backup file goes through `STORE.sanitize()` (known keys, checked values, length limits); every value in HTML goes through `esc()` (escapes `& < > " '`). Keep both rules for new fields.
 - **Object.prototype names**: `sanitize()` never lets `constructor`, `toString`, `__proto__` or any other `Object.prototype` name in as an id or key (`idRe` wraps the BID/KID/SID patterns; tracks and zones are checked as own keys), and `getBlock`, `getProject`, `entryOf` and `exOf` look up own keys only. Before this, a crafted backup file could make points read "NaNfunction Object()…" and crash Dziś and Tydzień on every start. tests/test-blocks-logic.js imports such a file.
 - **Selectors from data**: `renderPanel()` restores focus with a selector built from `data-*` values, which can hold user text (a proposal id carries the reps text). Values go through `CSS.escape` (`cssEsc`), and `querySelector` is wrapped in try/catch, here and in `focusIn()`. tests/test-blocks.js (12) accepts a proposal whose id has a quote.
@@ -124,12 +128,14 @@ core, plan, blocks, store, views, blocks-views, config and sync end with `if (ty
 | `tests/test-plan.js` | Node only: weekly pattern and session lengths per phase, yellow and red mornings, the Today panel HTML |
 | `tests/test-store.js` | Node only: sanitize, merge between two devices, deletion markers, history wipe, the backup file round trip |
 | `tests/test-blocks-logic.js` | Node only: default week, no pulling in built-ins, move/skip/add/remove, pattern changes, logging, points and the full-week bonus, challenge targets and rotation, records, time and km parsing, editing/copying/resetting blocks, sanitize and merge of the block keys |
+| `tests/test-calf-logic.js` | Node only: calf rehab days, levels, proposals up and down, marches instead of runs, challenges, running checks, walk-jogs, sanitize and merge, every screen in every phase |
 | `tests/test-sync.js` | a fake Firebase (Auth and Firestore REST) and two devices: login errors, first write, reading on a second device, a write conflict, an expired token, offline and back, no write loops, logout, a revoked session, backup to file and import on a third device |
 | `tests/test-offline.js` | the page opened as a file with a hanging network: renders, a full session, saves, reopens |
 | `tests/test-pwa.js` | served on localhost: manifest and icons, the service worker takes control, then with the server stopped and the browser offline the app still loads and saves |
 | `tests/test-app.js` | every tab and page, the back button, arrow keys, break alert, restart, manual stage, a full session with points, the journal, a single atlas exercise, dark desktop, 320px, the weight flows (scenarios 7 and 8) |
 | `tests/test-blocks.js` | a Tuesday on the phone: block cards, a timed block in the player, logging a climb and yesterday's run (pace, errors, Enter), hangboard load from the done screen (% of body weight, errors), a climb with a route list (add, remove, styles), the finger chart and new records, moving, adding, skipping, other weeks, Mój tydzień, editing and creating blocks, the journal entry outside the plan, Postęp; 320px and dark |
 | `tests/test-run.js` | the run player (segments, "Dopisz dystans"), the 5 km test timed to "Meta", training paces, the charts' readout, a progression proposal accepted on Dziś, the cycle setting, the level-up celebration, ending and undoing rehab |
+| `tests/test-calf.js` | calf rehab on the phone: the start question, shoulder then calf in one go, the morning question, a march with calf pain, the calf page, the running checks and the end; the Atlas category; 320px and dark |
 | `tests/shots-weight.js` | screenshots only, for looking at |
 
 - Seed a state with `page.addInitScript` writing `localStorage[KEY]`. Control time with `page.clock.install({ time })` and `page.clock.runFor(ms)`.

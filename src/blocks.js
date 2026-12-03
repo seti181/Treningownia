@@ -8,6 +8,7 @@ const A = G.ATLAS;
 // Rodzaje treningu: kolor (token z page.css), litera na taśmie, punkty za zrobiony blok.
 const TRACKS = {
   bieg: { name: 'Bieg', short: 'Bieg', tape: 'B', c: '--p2', pts: 15 },
+  marsz: { name: 'Marsz', short: 'Marsz', tape: 'M', c: '--p0', pts: 10 },
   wspin: { name: 'Wspinanie', short: 'Wspin.', tape: 'W', c: '--p4', pts: 15 },
   palce: { name: 'Palce', short: 'Palce', tape: 'P', c: '--p3', pts: 12 },
   sila: { name: 'Siła', short: 'Siła', tape: 'S', c: '--accent', pts: 12 },
@@ -104,6 +105,14 @@ const BUILTIN = [
     items: [RUN(T('trucht', 600, 'Rozgrzewka'), { lbl: 'Trucht' }), RUN(H('bieg-szybko', 6, 180, 120, 'Tempo interwałowe'), { lbl: 'Szybko', restLbl: 'Trucht' }), RUN(T('trucht', 600, 'Schłodzenie'), { lbl: 'Trucht' })] },
   { id: 'bieg-narastajacy', name: 'Bieg z narastającym tempem', kind: 'run', t: 'bieg', min: 45, zone: 'steady', gap: 5, after: 'test', note: '20 min spokojnie, 15 min średnio, 10 min w tempie progowym.',
     items: [RUN(T('trucht', 1200, 'Spokojnie'), { lbl: 'Trucht' }), RUN(T('trucht', 900, 'Średnio'), { lbl: 'Średnio' }), RUN(T('bieg-szybko', 600, 'Tempo progowe'), { lbl: 'Tempo' })] },
+  // Marsz: osobny rodzaj treningu, więc nie liczy się do kilometrów, tempa ani rekordów biegu. W rehabilitacji łydki zastępuje biegi.
+  { id: 'marsz', name: 'Marsz', kind: 'run', t: 'marsz', min: 40, gap: 5, note: '40 min energicznym krokiem, bez truchtu.',
+    items: [RUN(T('marsz', 2400, 'Energiczny krok, luźne ramiona'), { lbl: 'Marsz' })] },
+  { id: 'marsz-dlugi', name: 'Długi marsz', kind: 'run', t: 'marsz', min: 55, gap: 5, note: '55 min energicznym krokiem, najlepiej po płaskim.',
+    items: [RUN(T('marsz', 3300, 'Równy krok, luźne ramiona'), { lbl: 'Marsz' })] },
+  // Powrót do biegania: proporcje truchtu i marszu zmieniają propozycje (src/calf.js, JOG)
+  { id: 'marszobieg', name: 'Marszobieg', kind: 'run', t: 'bieg', min: 32, zone: 'easy', gap: 5, note: '5 min marszu, potem na zmianę trucht i marsz, na koniec 5 min marszu.',
+    items: [RUN(T('marsz', 300, 'Rozgrzewka'), { lbl: 'Marsz' }), RUN(H('trucht', 8, 60, 120, 'Bardzo spokojnie'), { lbl: 'Trucht', restLbl: 'Marsz' }), RUN(T('marsz', 300, 'Schłodzenie'), { lbl: 'Marsz' })] },
   { id: 'wspinanie', name: 'Wspinanie', kind: 'climb', t: 'wspin', min: 90, note: 'Hala, ściana, skała albo TRS. Najpierw łatwe drogi na rozgrzewkę.' },
   { id: 'palce-20', name: 'Zwisy na palcach 20 mm', kind: 'timed', t: 'palce', min: 15, gap: 60, note: 'Obie ręce, ręce proste, bez podciągania. Przed wspinaniem albo osobno.',
     items: [T('rozgrzewka-palce', 180), H('zwis-20', 6, 10, 120, 'Ok. 7 z 10 · stopy na krześle, jeśli trzeba')] },
@@ -162,6 +171,24 @@ const isObj = o => !!o && typeof o === 'object' && !Array.isArray(o);
 // Tylko własne klucze: „constructor” czy „toString” nie mogą zwrócić wbudowanej funkcji jako bloku, wpisu albo projektu.
 const own = (o, k) => !!o && typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
 
+// ---------- rehabilitacja łydki (docs/calf.md) ----------
+// '' = nie trwa; 'rehab' = marsze zamiast biegów, bez HIIT i rozciągania łydek; 'run' = marszobieg zamiast biegów.
+const calfMode = (st, d) => (G.CALF ? G.CALF.mode(st, d) : '');
+const calfPhase = st => (G.CALF ? G.CALF.phase(st) : '');
+const isRun = b => !!b && b.kind === 'run' && b.t === 'bieg';
+function calfSwap(st, cm, id) {
+  const b = getBlock(st, id);
+  if (!cm || !isRun(b)) return id;
+  return cm === 'run' ? 'marszobieg' : blockSeconds(b) >= 50 * 60 ? 'marsz-dlugi' : 'marsz';
+}
+// Blok na konkretny dzień: w rehabilitacji łydki rozciąganie idzie bez łydek (biblioteka i edytor pokazują pełny blok).
+function dayBlock(st, d, id) {
+  const b = getBlock(st, id);
+  if (!b || calfMode(st, d) !== 'rehab' || !b.items) return b;
+  const items = b.items.filter(x => x.ex !== 'r-lydki');
+  return items.length && items.length < b.items.length ? Object.assign({}, b, { items }) : b;
+}
+
 // ---------- biblioteka ----------
 function exOf(id) { return (A && A.EX.find(e => e.id === id)) || (own(CAT, id) ? CAT[id] : null); }
 function exName(id) { const e = exOf(id); return e ? e.name : id; }
@@ -179,7 +206,8 @@ function getBlock(st, id) {
 const isBuiltin = id => own(BUILTIN_BY, id);
 const isEdited = (st, id) => isBuiltin(id) && own(st.blocks, id) && !!st.blocks[id] && !st.blocks[id].del;
 // Ćwiczenia z ciągnięciem tylko po rehabilitacji; aktywny zwis (fromPhase) od tej fazy rehabilitacji.
-const unlocked = (st, b) => !!st.rehabDone || (!b.afterRehab && !(b.fromPhase && (st.phase || 1) < b.fromPhase));
+// HIIT ma skoki, więc czeka na koniec rehabilitacji łydki.
+const unlocked = (st, b) => !(b.hiit && calfPhase(st) === 'rehab') && (!!st.rehabDone || (!b.afterRehab && !(b.fromPhase && (st.phase || 1) < b.fromPhase)));
 function allBlocks(st) {
   const out = BUILTIN.filter(b => unlocked(st, b)).map(b => getBlock(st, b.id));
   Object.keys(st.blocks || {}).sort().forEach(id => { const b = st.blocks[id]; if (!isBuiltin(id) && b && !b.del) out.push(b); });
@@ -188,7 +216,7 @@ function allBlocks(st) {
 // HIIT: wbudowany blok z flagą albo kopia z flagą (edytor ją zachowuje).
 function isHiit(st, id) { const b = getBlock(st, id); return !!(b && (b.hiit || (isBuiltin(id) && BUILTIN_BY[id].hiit))); }
 // Długi bieg albo test 5 km: dzień przed nim bez HIIT.
-const longRun = b => !!b && b.kind === 'run' && (b.zone === 'test' || blockSeconds(b) >= 50 * 60);
+const longRun = b => isRun(b) && (b.zone === 'test' || blockSeconds(b) >= 50 * 60);
 // Ostrzeżenia tygodnia od poniedziałku from: więcej niż HIIT_MAX razy HIIT, HIIT dzień przed długim biegiem.
 // Tylko podpowiedź: plan się nie zmienia sam.
 function hiitNotes(st, from) {
@@ -198,6 +226,7 @@ function hiitNotes(st, from) {
     const d = PL.addDays(from, i), h = dayView(st, d).filter(x => !x.skip && isHiit(st, x.b));
     if (!h.length) continue;
     n += h.length;
+    if (calfMode(st, d) === 'rehab') out.push({ kind: 'day', d, text: 'Łydka w rehabilitacji, a HIIT ma skoki. Pomiń go albo przesuń.' });
     const next = PL.addDays(d, 1), r = dayView(st, next).find(y => !y.skip && longRun(y.block));
     if (r) out.push({ kind: 'day', d, text: cap1(DAY_IN[PL.dow(d)]) + ' HIIT, a ' + DAY_IN[PL.dow(next)] + ' ' + r.block.name.toLowerCase() + '. Lepiej przesuń HIIT.' });
   }
@@ -239,19 +268,28 @@ function sessionOf(b, key) {
 // ---------- tydzień i dni ----------
 const pattern = st => st.week || DEFAULT_WEEK;
 // Plan dnia: zapisana zmiana dnia (przeniesienie, pominięcie, dodanie) albo domyślny tydzień.
+// W rehabilitacji łydki biegi z planu to marsze (po sprawdzianie marszobieg), a HIIT wypada. Dzień zmieniony ręcznie już w trakcie
+// rehabilitacji zostaje, jak był. Co już zapisane w danym miejscu planu (bieg albo marsz), też zostaje.
 function dayItems(st, d) {
+  const cm = calfMode(st, d), t0 = (st.calf && st.calf.t0) || 0;
   const o = st.days && st.days[d];
-  if (o && !o.del && Array.isArray(o.items)) return o.items.map(x => ({ k: x.k, b: x.b, skip: !!x.skip }));
-  const rec = isRecovery(st, d);
-  return (pattern(st)[PL.dow(d)] || []).map((b0, i) => {
-    const bl = rec && getBlock(st, b0), b = bl && bl.kind === 'run' && HARD_ZONE[bl.zone] ? 'bieg-spokojny' : b0;
-    return { k: 'p' + i + '-' + b, b, skip: false };
+  if (o && !o.del && Array.isArray(o.items)) return o.items.map(x => ({ k: x.k, b: cm && (o.at || 0) < t0 && !entryOf(st, d, x.k) ? calfSwap(st, cm, x.b) : x.b, skip: !!x.skip }));
+  const rec = isRecovery(st, d), log = t0 && own(st.blog, d) ? st.blog[d] : {};
+  const out = [];
+  (pattern(st)[PL.dow(d)] || []).forEach((b0, i) => {
+    const bl = getBlock(st, b0), slot = 'p' + i + '-';
+    const was = isRun(bl) ? Object.keys(log).find(k => k.indexOf(slot) === 0 && !log[k].del && (log[k].t === 'bieg' || log[k].t === 'marsz')) : null;
+    if (was) { out.push({ k: was, b: log[was].b, skip: false }); return; }
+    if (cm === 'rehab' && isHiit(st, b0) && !entryOf(st, d, slot + b0)) return;
+    const b = calfSwap(st, cm, rec && isRun(bl) && HARD_ZONE[bl.zone] ? 'bieg-spokojny' : b0);
+    out.push({ k: slot + b, b, skip: false });
   });
+  return out;
 }
 function entryOf(st, d, k) { const l = own(st.blog, d) ? st.blog[d] : null; const e = own(l, k) ? l[k] : null; return e && !e.del ? e : null; }
 // Dzień do wyświetlenia: zaplanowane bloki (z wpisem, jeśli jest) i dopisane poza planem.
 function dayView(st, d) {
-  const items = dayItems(st, d).map(x => Object.assign(x, { block: getBlock(st, x.b), entry: entryOf(st, d, x.k) }));
+  const items = dayItems(st, d).map(x => Object.assign(x, { block: dayBlock(st, d, x.b), entry: entryOf(st, d, x.k) }));
   const seen = {};
   items.forEach(x => { seen[x.k] = 1; });
   const l = (st.blog && st.blog[d]) || {};
@@ -291,11 +329,11 @@ function setPattern(st, dw, list, now) {
 }
 
 // ---------- dziennik bloków ----------
-// data: { dur (s), km, sec, rpe, pain, grade, routes, rl: [{ g, s }], place, kg, mm, note, partial }
+// data: { dur (s), km, sec, rpe, pain (bark), cp (łydka, przy biegach i marszach), grade, routes, rl: [{ g, s }], place, kg, mm, note, partial }
 function logBlock(st, d, k, b, data, now) {
   st.blog = st.blog || {};
   const e = { b: b.id, t: b.t, kind: b.kind, name: b.name, done: true, at: now || Date.now() };
-  ['dur', 'km', 'sec', 'rpe', 'pain', 'routes', 'kg', 'mm'].forEach(f => { if (typeof data[f] === 'number' && isFinite(data[f])) e[f] = data[f]; });
+  ['dur', 'km', 'sec', 'rpe', 'pain', 'cp', 'routes', 'kg', 'mm'].forEach(f => { if (typeof data[f] === 'number' && isFinite(data[f])) e[f] = data[f]; });
   if (Array.isArray(data.rl) && data.rl.length) e.rl = data.rl.map(r => (r.p ? { g: r.g, s: r.s, p: r.p } : { g: r.g, s: r.s }));
   ['grade', 'place', 'note'].forEach(f => { if (typeof data[f] === 'string' && data[f]) e[f] = data[f]; });
   if (data.partial) e.partial = true;
@@ -315,7 +353,7 @@ function entryPoints(e) {
   const tr = TRACKS[e.t];
   let p = tr ? tr.pts : 8;
   if (e.partial) p = Math.round(p / 2);
-  if (e.rpe != null || e.pain != null) p += RATE_PTS;
+  if (e.rpe != null || e.pain != null || e.cp != null) p += RATE_PTS;
   return p;
 }
 // ---------- chwytotablica: obciążenie ----------
@@ -358,13 +396,17 @@ const kgText = kg => (kg === 0 ? 'pełna waga' : (kg < 0 ? 'odciążenie ' : 'do
 
 // Poniedziałek tygodnia, w którym jest dzień d.
 function weekStart(d) { return PL.addDays(d, -((PL.dow(d) + 6) % 7)); }
+// Marsz w rehabilitacji łydki zastępuje bieg w liczniku tygodnia i w „Pełnym tygodniu” (kilometry i rekordy liczą się tylko z biegów).
+const asRun = (st, x) => x.e.t === 'bieg' || (x.e.t === 'marsz' && !!calfMode(st, x.d));
+const calfWeek = (st, from) => !!calfMode(st, from) || !!calfMode(st, PL.addDays(from, 6));
 function weekStats(st, d) {
   const from = weekStart(d), to = PL.addDays(from, 6);
-  const s = { from, to, runs: 0, climbs: 0, km: 0, blocks: 0, minutes: 0 };
+  const s = { from, to, runs: 0, climbs: 0, km: 0, blocks: 0, minutes: 0, calf: calfWeek(st, from) };
   entries(st).forEach(x => {
     if (x.d < from || x.d > to) return;
     s.blocks++;
-    if (x.e.t === 'bieg') { s.runs++; s.km += x.e.km || 0; }
+    if (asRun(st, x)) s.runs++;
+    if (x.e.t === 'bieg') s.km += x.e.km || 0;
     if (x.e.t === 'wspin') s.climbs++;
     s.minutes += Math.round((x.e.dur || 0) / 60);
   });
@@ -395,8 +437,9 @@ function challenges(st, from, all) {
   // zaplanowane bloki tygodnia (dla „bez pomijania”)
   const planned = [];
   for (let i = 0; i < 7; i++) { const d = PL.addDays(from, i); dayItems(st, d).forEach(x => planned.push({ d, k: x.k })); }
+  const cDays = G.CALF ? G.CALF.weekDays(st, from) : 0;
   const DEFS = {
-    pelny: { name: 'Pełny tydzień', desc: WEEK_RUNS + ' biegi i ' + WEEK_CLIMBS + ' wspinania', target: WEEK_RUNS + WEEK_CLIMBS, pts: WEEK_PTS, unit: '', val: a => Math.min(a.runs, WEEK_RUNS) + Math.min(a.climbs, WEEK_CLIMBS) },
+    pelny: { name: 'Pełny tydzień', desc: WEEK_RUNS + (calfWeek(st, from) ? ' biegi albo marsze i ' : ' biegi i ') + WEEK_CLIMBS + ' wspinania', target: WEEK_RUNS + WEEK_CLIMBS, pts: WEEK_PTS, unit: '', val: a => Math.min(a.runs, WEEK_RUNS) + Math.min(a.climbs, WEEK_CLIMBS) },
     km: { name: recovery ? 'Kilometry na luzie' : 'Kilometry tygodnia', desc: 'Przebiegnij ' + kmT + ' km' + (recovery ? ' (tydzień odciążenia)' : ''), target: kmT, pts: 20, unit: 'km', val: a => a.km },
     dlugi: { name: 'Długi bieg', desc: 'Jeden bieg co najmniej ' + longT + ' km', target: longT, pts: 15, unit: 'km', val: a => a.longest },
     palce2: { name: 'Palce dwa razy', desc: '2 treningi palców', target: 2, pts: 15, unit: '', val: a => a.palce },
@@ -404,22 +447,31 @@ function challenges(st, from, all) {
     rozc3: { name: 'Rozciąganie trzy razy', desc: '3 bloki rozciągania', target: 3, pts: 10, unit: '', val: a => a.rozc },
     dni5: { name: 'Pięć dni', desc: '5 dni z blokami treningowymi', target: 5, pts: 15, unit: 'dni', val: a => a.days },
     drogi: { name: 'Drogi', desc: routesT + ' dróg we wspinaniu', target: routesT, pts: 15, unit: 'dróg', val: a => a.routes },
+    lydka: { name: 'Łydka regularnie', desc: cDays === 1 ? 'Trening łydki' : 'Wszystkie treningi łydki: ' + cDays, target: cDays, pts: 15, unit: '', val: a => a.lydka },
     plan: { name: 'Plan bez pomijania', desc: 'Wszystkie ' + planned.length + ' zaplanowane bloki zrobione', target: planned.length, pts: 20, unit: '', val: a => a.planDone }
   };
   const i = weekIndex(from), n = CH_POOL.length;
   const ids = ['pelny', 'km', CH_POOL[((i % n) + n) % n], CH_POOL[(((i + 3) % n) + n) % n]];
   if (!planned.length) ids[ids.indexOf('plan')] = ids.indexOf('dni5') < 0 ? 'dni5' : 'rozc3';
   if (recovery && ids.indexOf('dlugi') >= 0) ids[ids.indexOf('dlugi')] = ids.indexOf('rozc3') < 0 ? 'rozc3' : 'dni5';
-  const acc = { runs: 0, climbs: 0, km: 0, longest: 0, palce: 0, sila: 0, rozc: 0, routes: 0, days: 0, planDone: 0 };
+  // rehabilitacja łydki: bez celów biegowych (chyba że bieg z początku tygodnia już je zaliczył)
+  if (calfWeek(st, from)) {
+    const runsW = wk.filter(x => x.e.t === 'bieg'), free = ['dni5', 'rozc3', 'sila2', 'palce2'].filter(id => ids.indexOf(id) < 0);
+    if (runsW.reduce((a, x) => a + (x.e.km || 0), 0) < kmT) ids[1] = cDays ? 'lydka' : free.shift();
+    if (ids.indexOf('dlugi') >= 0 && !runsW.some(x => x.e.km >= longT)) ids[ids.indexOf('dlugi')] = free.shift();
+  }
+  const acc = { runs: 0, climbs: 0, km: 0, longest: 0, palce: 0, sila: 0, rozc: 0, routes: 0, days: 0, planDone: 0, lydka: 0 };
   const out = ids.map(id => Object.assign({ id, value: 0, done: false, doneDay: null }, DEFS[id]));
   const isPlanned = {};
   planned.forEach(p => { isPlanned[p.d + '|' + p.k] = 1; });
   for (let j = 0; j < 7; j++) {
     const d = PL.addDays(from, j), day = wk.filter(x => x.d === d);
     if (day.length) acc.days += 1;
+    if (cDays && PL.isDone(st, d, G.CALF.SID)) acc.lydka++;
     day.forEach(x => {
       const e = x.e;
-      if (e.t === 'bieg') { acc.runs++; acc.km += e.km || 0; acc.longest = Math.max(acc.longest, e.km || 0); }
+      if (asRun(st, x)) acc.runs++;
+      if (e.t === 'bieg') { acc.km += e.km || 0; acc.longest = Math.max(acc.longest, e.km || 0); }
       if (e.t === 'wspin') { acc.climbs++; acc.routes += e.routes || 0; }
       if (e.t === 'palce') acc.palce++;
       if (e.t === 'sila') acc.sila++;
@@ -599,9 +651,11 @@ function lastOf(st, id, n, since) {
 const easy = (xs, rpe, n) => xs.length >= n && xs.every(x => x.e.rpe != null && x.e.rpe <= rpe && (x.e.pain == null || x.e.pain <= 2));
 const bumpReps = r => String(r).replace(/\d+/g, n => String(+n + 1));
 function proposals(st, today) {
-  const out = [];
+  const decided = id => { const p = own(st.props, id) ? st.props[id] : null; return p && !p.del && (p.s === 'ok' || PL.diff(p.d, today) < 7); };
+  // łydka: poziom wyżej albo niżej, także w tygodniu odciążenia; dopóki trwa jej rehabilitacja, biegi nie rosną i nie ma testu 5 km
+  const calf = !!calfMode(st, today);
+  const out = calf ? G.CALF.proposals(st, today).filter(p => !decided(p.id)) : [];
   if (isRecovery(st, today)) return out;
-  const decided = id => { const p = st.props && st.props[id]; return p && !p.del && (p.s === 'ok' || PL.diff(p.d, today) < 7); };
   const add = p => { if (!decided(p.id)) out.push(p); };
   const alarm = shoulderAlarm(st, today);
   allBlocks(st).forEach(b => {
@@ -627,7 +681,7 @@ function proposals(st, today) {
       const items = (b.items || []).map(x => (x.kind === 'reps' ? Object.assign({}, x, { reps: bumpReps(x.reps) }) : x.kind === 'hold' ? Object.assign({}, x, { hold: Math.min(60, x.hold + 5) }) : x));
       const sig = (b.items || []).map(x => x.reps || x.hold || '').join('/');
       add({ id: 'sila:' + b.id + ':' + sig, block: b.id, title: b.name, text: '+1 powtórzenie w każdej serii i +5 s w trzymaniu. Dwa ostatnie treningi były lekkie i bez bólu.', edit: { items } });
-    } else if (b.kind === 'run' && b.zone === 'easy' && b.items && b.items.length === 1 && b.items[0].kind === 'time') {
+    } else if (!calf && b.kind === 'run' && b.zone === 'easy' && b.items && b.items.length === 1 && b.items[0].kind === 'time') {
       const long = b.items[0].dur >= 50 * 60, cap = long ? 120 * 60 : 60 * 60;
       const xs = lastOf(st, b.id, long ? 1 : 2, since);
       if (!easy(xs, long ? 5 : 4, long ? 1 : 2) || b.items[0].dur >= cap) return;
@@ -635,6 +689,7 @@ function proposals(st, today) {
       add({ id: 'bieg:' + b.id + ':' + dur, block: b.id, title: b.name, text: (long ? 'Długi bieg' : 'Spokojny bieg') + ' ' + Math.round(dur / 60) + ' min zamiast ' + Math.round(b.items[0].dur / 60) + ' min (+5 min, objętość rośnie najwyżej o 10% tygodniowo).', edit: { item: 0, dur, min: Math.round(dur / 60) } });
     }
   });
+  if (calf) return out;
   // mocniejsze biegi po teście 5 km, krok po kroku i tylko jeden mocniejszy bieg w tygodniu (owner, 25.11.2026):
   // 1) spokojny bieg (najchętniej środowy) → bieg z przebieżkami, 2) po 3 lekkich biegach z przebieżkami → tempo progowe,
   // 3) po 2 biegach w tempie z wysiłkiem do 7 → odcinek progowy +5 min, najwyżej 30 min
@@ -673,6 +728,7 @@ function proposals(st, today) {
 }
 // Przyjęcie propozycji: zmienia blok (jak w edytorze) albo plan dnia i zapisuje decyzję w props.
 function applyProposal(st, p, today, now) {
+  if (p.calf) G.CALF.apply(st, p.calf, today, now);
   if (p.edit) {
     const b = clone(getBlock(st, p.block));
     if (p.edit.items) b.items = clone(p.edit.items);
@@ -818,7 +874,7 @@ const GRADE_LIST = ['4a', '4b', '4c', '5a', '5b', '5c', '6a', '6a+', '6b', '6b+'
 const API = {
   TRACKS, TRACK_IDS, KINDS, PLACES, STYLES, STYLE_IDS, SENT, styleName, routeSum, HANG_MM, HANG_ADD_MAX, hangOf, hangKg, bodyKg, hangPct, kgNum, kgText, fingerWeeks, CLIMB_NOTE, climbNote, CAT, BUILTIN, DEFAULT_WEEK, RATE_PTS, WEEK_PTS, WEEK_RUNS, WEEK_CLIMBS, GRADE_LIST,
   exOf, exName, catalog, getBlock, isBuiltin, isEdited, allBlocks, isHiit, longRun, hiitNotes, HIIT_MAX, saveBlock, deleteBlock, copyBlock, blockSeconds, blockMinutes, sessionOf,
-  pattern, dayItems, dayView, entryOf, addItem, removeItem, skipItem, moveItem, setPattern,
+  pattern, dayItems, dayBlock, dayView, calfMode, calfPhase, isRun, entryOf, addItem, removeItem, skipItem, moveItem, setPattern,
   logBlock, delLog, entries, entryPoints, weekStart, weekStats, fmtDur, fmtKm, pace, parseTime, parseKm,
   challenges, records, recText, REC_DEFS, REC_PTS, CH_POOL, weekIndex, climbForm, runForm, HM, ZONES, paces, paceText, fmtPace,
   phaseOf, isRecovery, shoulderAlarm, proposals, applyProposal, decide, runWeeks, climbStats,

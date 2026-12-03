@@ -2,6 +2,8 @@
 
 The original purpose of the app. The clinical source of truth is the owner's plan document (Polish, private Claude doc): https://claude.ai/artifact/1szy4nNPxGoVVRGnDQ9Mgd. Doses, session lengths, gates and pain rules in the app must match it. Claude Code can't edit the document, so when a number changes, tell the owner exactly what to change there.
 
+The calf has its own rehab, done right after the shoulder session (docs/calf.md). This page is about the shoulder, the player and the animation engine.
+
 Keep three places consistent: the sessions in `src/plan.js`, the exercise cards in `src/core.js` (`EX[].dose`, `load`, `cues`) and the plan document. Don't change clinical content (doses, progressions, gates, pain rules, exercise choice) unless the owner asks.
 
 ## Phases
@@ -15,7 +17,7 @@ Nominal lengths in **training days**: F1 7, F2 21, F3 21, F4 21, then F5 (mainte
 - **Gates.** The owner moves up a phase through the gate checklist (`GATES`, in the Postęp tab) or by hand on the Rehabilitacja barku page (Więcej). When the training day reaches the phase length, an alert appears; "Zostaję jeszcze tydzień" snoozes it for 7 days, and "Wróć" goes back a phase and restarts its day count. The gates are self-reported checkboxes.
 - **Plan actions** mutate the state, then `commit()`:
   - `actAdvance` (through the gates; logs a `phase` event with `via: 'gate'`) and `actBack`.
-  - `actRestart(state, date, wipe, now)`: phase 1 from `date`. With `wipe` it clears history and points and sets a new `epoch`, but keeps the weight entries and goal.
+  - `actRestart(state, date, wipe, now)`: phase 1 from `date`. With `wipe` it clears the shoulder history and its points and sets a new `epoch`, but keeps the weight entries and goal, the training blocks and their log, the climbing projects and the calf rehab.
   - `actSetStage(state, phase, day, today, rung)`: set by hand; earns no points.
 - **Practice mode.** Before `start` the app shows day-1 sessions and logs nothing.
 
@@ -68,7 +70,7 @@ Rungs: active hang 5 × 15 s, full scapular pull-ups 3 × 6–8, negatives 3 × 
 
 Computed from the log every time; nothing is stored.
 
-- Sessions: rano and wieczór 10, lekki 6, siła 20, drabinka 25. A partial session earns half. +2 when pain is rated (any value, so honest answers are never penalised).
+- Sessions: rano and wieczór 10, lekki 6, siła 20, drabinka 25, łydka 6. A partial session earns half. +2 when pain is rated (any value, so honest answers are never penalised).
 - +2 per morning check. Streak milestones at 3/7/14/21/30/45/60/90 days: +10/25/50/75/100/125/150/200. +15 for a comeback after 5+ days off.
 - New phase through the gates: +50/+100/+150/+200, once per phase. New ladder rung: +30. Manual stage changes earn nothing.
 - Grades (`GRADES`): 4a 0, 4b 30, 4c 70, 5a 120, 5b 180, 5c 250, 6a 330, 6a+ 450, 6b 600, 6b+ 780, 6c 990, 6c+ 1250, 7a 1700, then 7a+ to 8a. A consistent run reaches about 5c after F1, 6b+ after F2, 6c+ after F3, and 7a during F4.
@@ -85,7 +87,7 @@ Computed from the log every time; nothing is stored.
 - Controls: Back (restarts the step after 3 s, otherwise the previous step), Main (pause, or "Seria zrobiona"), Next, "+15 s" during prep and rest, "Pomiń to ćwiczenie". Keyboard: Space/Enter main, ← → back and next, Esc opens the exit sheet ("Wróć do treningu" / "Zakończ i oceń ból" / "Wyjdź bez zapisu").
 - Sound: WebAudio triangle tones started on the first tap; 3-2-1 ticks before prep, rest and long holds end; start, end and finish tones; Polish speech only when a `pl` voice exists. Modes: voice, beeps, silent (set in Więcej → Ustawienia, saved under `treningownia-dzwiek`). Vibration where supported.
 - Screen: asks for a wake lock; when refused (likely inside the claude.ai iframe) it shows a tip to extend the phone's auto-lock.
-- End screen: points earned (breakdown, level-up, new badges), pain 0–10 and an optional note. The session is logged as soon as it ends; pain and note are added after. Redoing a session already done that day earns nothing new.
+- End screen: points earned (breakdown, level-up, new badges), pain 0–10 and an optional note. On calf days "Dalej: łydka" continues with the calf session in the same player; the pain question then asks about the calf (also after runs and marches while calf rehab is on). The session is logged as soon as it ends; pain and note are added after. Redoing a session already done that day earns nothing new.
 - Accessibility: the player is `role=dialog` and the rest of the page is `inert` while it's open; an `aria-live` region announces each step; with `prefers-reduced-motion` the animations show still frames.
 
 ## Animation engine (`src/core.js`)
@@ -95,8 +97,9 @@ Computed from the log every time; nothing is stored.
   - `root` (pelvis position), `pitch`/`roll`/`yaw` in degrees (`T = rY(rX(rZ(v, roll), pitch), yaw)`), `head` direction, `scap.l/.r = [elevation, protraction]`.
   - Limbs `lA rA lL rL`: FK directions `{a: upper, b: lower}` or 2-bone IK `{ik: [x, y, z], pole: [x, y, z]}`. Feet are `lF`/`rF`.
   - `mix()` interpolates poses: slerp for directions, lerp for positions.
-- **Exercise fields:** `id, ph (0–4), name, dose, load, cues[], view?, cam {az, el}, props[], seq[], rep?, floor?, shadow?, path?`. Each `seq` step is `{p: pose, m: move seconds, h: hold seconds, eff, glow, badge, mbadge, cut}`.
-- **Props:** `box` (`layer: 'mid'` sorts it with the body), `scale`, `bar`, `band`, `cable`, `pulley`, `hbar`, `towel`, `db`, `scap`, `arrow`, `glow`, `rings` (`{x, y: ring height, z, vis: visible strap length}`; straps run out of the frame upwards).
+- **Exercise fields:** `id, ph (0–4, or 'lydka'), name, dose, load, cues[], view?, cam {az, el}, zoom?, props[], seq[], rep?, floor?, shadow?, path?`. `zoom` is a height in cm above the floor: the frame ends there, a close-up for small foot movements (the calf exercises). Each `seq` step is `{p: pose, m: move seconds, h: hold seconds, eff, glow, badge, mbadge, cut}`.
+- **Props:** `box` (`layer: 'mid'` sorts it with the body), `scale`, `bar`, `band`, `cable`, `pulley`, `hbar`, `towel`, `db`, `scap`, `arrow`, `glow`, `rings` (`{x, y: ring height, z, vis: visible strap length}`; straps run out of the frame upwards), `pack` (backpack, `on: 'knees' | 'back'`). Anchor points for `glow` and `arrow` include `lCalf` and `rCalf`.
+- **Calf poses:** `CALF({one, knee, a, step, up, free, full})` puts the toes in place and works out the ankle, hips and knees from the heel angle `a`; `calfRep` and `calfHop` build the loops.
 - **Equipment rule:** the rehab was planned for rings (the owner also has a door-frame pull-up bar, but the rehab stays on rings unless the owner asks), so every hanging and pulling exercise is drawn on rings: the supported hangs (rings low, scale under the feet), `kolka-z-nogami` (feet-assisted ring pull-up, 35 → 15 kg on the scale; it replaced the lat pulldown), `australijskie` (ring row) and the whole F4 ladder (rings high). `wallBar()` is no longer used.
 - **Rendering:** orthographic camera, depth-sorted SVG strings. Body parts are tapered capsules (`capsule()`, radii in `RAD`) with a halo outline in the stage colour (`.halo`) so overlaps stay readable. Far-side limbs get class `far`; the left arm gets class `L` (accent red). Floor and shadow are radial gradients (`#fl-uid`, `#sh-uid`) applied through inline `style="fill:url(#…)"`. A dashed trail shows the left hand's path over the loop (`handPath`, cached; `path: false` turns it off). A gentle breathing motion runs all the time (3.8 s period). About 0.2 ms per frame.
 - `render(ex, t, uid, {full: true})` returns `{svg, badge}` (the badge is an HTML overlay). `view(ex)` gives a 4:3 viewBox from sampled bounds; `stillTime(ex)` the representative frame.
