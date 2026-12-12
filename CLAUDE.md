@@ -121,6 +121,7 @@ dist/         build output, not in git
 - On GitHub Pages all of the account's repositories share one origin (`<user>.github.io`), so localStorage keys must stay app-specific (`treningownia-…`). Never rename them: the saved data would be lost.
 - The service worker serves the cached page when the network is slow or gone. Test it with `npm run preview` (localhost); a page opened as a file never registers it.
 - iPhone: a web app added to the home screen has its own storage, separate from Safari.
+- A failed CI run: the job log needs a GitHub sign-in, but every FAIL line is also an annotation, readable without one (docs/architecture.md → Tests).
 
 ## Docs
 

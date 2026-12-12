@@ -10,6 +10,17 @@ const OUT = path.join(ROOT, 'shots') + path.sep;
 fs.mkdirSync(OUT, { recursive: true });
 
 let fails = 0;
+// In GitHub Actions every FAIL line also becomes an annotation: reading the job log needs a GitHub sign-in,
+// annotations don't (api.github.com/repos/<owner>/<repo>/check-runs/<job id>/annotations).
+if (process.env.GITHUB_ACTIONS === 'true') {
+  const out = console.log.bind(console);
+  const file = path.basename(process.argv[1] || 'test');
+  console.log = (...a) => {
+    out(...a);
+    const line = a.map(String).join(' ');
+    if (line.startsWith('FAIL ')) out('::error title=' + file + '::' + line.slice(0, 1500).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A'));
+  };
+}
 function check(name, cond, extra) {
   if (!cond) { fails++; process.exitCode = 1; }
   console.log((cond ? 'ok   ' : 'FAIL ') + name + (extra != null && extra !== '' ? ' | ' + extra : ''));

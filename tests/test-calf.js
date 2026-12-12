@@ -25,8 +25,9 @@ const toDone = async page => { let n = 0; while (!(await page.isVisible('#pl-don
 
 (async () => {
   const b = await chromium.launch();
-  const o = await open(b, { time: new Date(2026, 11, 3, 18, 0), seed: seed0 });
-  const { page, t, st } = o, ok = check;
+  let o = await open(b, { time: new Date(2026, 11, 3, 18, 0), seed: seed0 });
+  let { page, t, st } = o;
+  const ok = check;
 
   // 1) start: pytanie na Dziś, jedno dotknięcie
   ok('1 Dziś asks once which leg', /Kontuzja łydki\? Która noga\?/.test(await t('#calf-start')) && !(await page.isVisible('[data-act="start"][data-s="lydka"]')));
@@ -72,7 +73,11 @@ const toDone = async page => { let n = 0; while (!(await page.isVisible('#pl-don
   await page.screenshot({ path: OUT + 'l-08-lydka.png', fullPage: true });
 
   // 4) piątek rano: pytanie o łydkę, marsz z oceną bólu łydki
-  await page.clock.setFixedTime(new Date(2026, 11, 4, 8, 0)); await page.reload(); await page.clock.runFor(300);
+  // nowa karta z zegarem na piątek i tym samym stanem (setFixedTime z przeładowaniem bywał niestabilny: strona zostawała w czwartku)
+  const thu = await st();
+  await o.ctx.close();
+  o = await open(b, { time: new Date(2026, 11, 4, 8, 0), seed: thu });
+  ({ page, t, st } = o);
   await go(page, 'dzis');
   ok('4 Friday: two morning questions, shoulder and calf', /Jak bark dziś rano/.test(await t('#dzis-in')) && /Jak łydka dziś rano/.test(await t('#dzis-in')));
   await page.click('[data-act="calf-am"][data-v="ok"]'); await page.clock.runFor(200);
