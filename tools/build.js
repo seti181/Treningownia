@@ -31,7 +31,7 @@ const PH = [
   { ph: 2, id: 'faza-2', tape: 'F2', chip: 'Siła w ruchu', name: 'Faza 2 · Siła w ruchu', meta: '3× w tygodniu, z dniem przerwy, lekkie dni pomiędzy · ok. 3 tygodnie', c: '--p2' },
   { ph: 3, id: 'faza-3', tape: 'F3', chip: 'Cięższe ciągnięcie', name: 'Faza 3 · Cięższe ciągnięcie i praca nad głową', meta: '3× w tygodniu · ok. 3 tygodnie', c: '--p3' },
   { ph: 4, id: 'faza-4', tape: 'F4', chip: 'Podciąganie', name: 'Faza 4 · Powrót do podciągania', meta: 'Drabinka zwisów na kółkach 2× w tygodniu · szczebel wyżej po 2 sesjach bez bólu · ok. 3 tygodnie', c: '--p4' },
-  { ph: 'lydka', id: 'ruchy-lydka', tape: 'Ł', chip: 'Łydka', name: 'Łydka · rehabilitacja', meta: 'Wspięcia na palce od dwóch nóg do jednej, potem ciężar i podskoki · wtorek, czwartek, sobota', c: '--p2' }
+  { ph: 'lydka', id: 'ruchy-lydka', tape: 'Ł', chip: 'Łydka', name: 'Łydka · rehabilitacja', meta: 'Wspięcia na palce od dwóch nóg do jednej, potem ciężar i podskoki · wtorek, czwartek, sobota', c: '--calf' }
 ];
 
 const ICO = {
@@ -90,9 +90,9 @@ const HIIT = ['pajacyk', 'przysiad', 'wykrok', 'wspinaczka', 'skip-a', 'burpee']
 const BAR = m => /^dr-/.test(m.id);
 const MOVE_SECS = [
   { id: 'ruchy-palce', tape: 'P', chip: 'Palce', name: 'Palce · chwytotablica', meta: 'Rozgrzewka palców i zwisy na listwie', c: '--p3', has: m => m.t === 'palce' },
-  { id: 'ruchy-sila', tape: 'S', chip: 'Siła', name: 'Siła · pompki i kółka', meta: 'Pchanie i podpór, bez podciągania', c: '--accent', has: m => m.t === 'sila' && CORE.indexOf(m.id) < 0 && HIIT.indexOf(m.id) < 0 && !BAR(m) },
+  { id: 'ruchy-sila', tape: 'S', chip: 'Siła', name: 'Siła · pompki i kółka', meta: 'Pchanie i podpór, bez podciągania', c: '--p5', has: m => m.t === 'sila' && CORE.indexOf(m.id) < 0 && HIIT.indexOf(m.id) < 0 && !BAR(m) },
   { id: 'ruchy-drazek', tape: 'D', chip: 'Drążek', name: 'Drążek w futrynie', meta: 'Zwis od razu; unoszenie kolan od fazy 4, podciąganie po rehabilitacji', c: '--p4', has: BAR },
-  { id: 'ruchy-hiit', tape: 'H', chip: 'HIIT', name: 'HIIT i trening więzienny', meta: 'Bez sprzętu: przysiady, wykroki, burpee', c: '--accent', has: m => HIIT.indexOf(m.id) >= 0 },
+  { id: 'ruchy-hiit', tape: 'H', chip: 'HIIT', name: 'HIIT i trening więzienny', meta: 'Bez sprzętu: przysiady, wykroki, burpee', c: '--p5', has: m => HIIT.indexOf(m.id) >= 0 },
   { id: 'ruchy-core', tape: 'C', chip: 'Core', name: 'Core · brzuch i plecy', meta: 'Deski, łódka, martwy robak, kółka', c: '--p4', has: m => CORE.indexOf(m.id) >= 0 },
   { id: 'ruchy-rozc', tape: 'R', chip: 'Rozciąganie', name: 'Rozciąganie', meta: 'Po biegu i pełne', c: '--p1', has: m => m.t === 'rozc' },
   { id: 'ruchy-bieg', tape: 'B', chip: 'Bieganie', name: 'Bieganie · odcinki', meta: 'Trucht, szybki bieg, marsz w odtwarzaczu biegu', c: '--p2', has: m => m.t === 'bieg' }
@@ -174,11 +174,11 @@ const pr0 = PLANJS.progress(st0, BUILD_DAY);
 const css = read('page.css');
 
 const TABS = [['dzis', 'Dziś', ICO.today], ['tydzien', 'Tydzień', ICO.week], ['dziennik', 'Dziennik', ICO.journal], ['postep', 'Postęp', ICO.prog], ['wiecej', 'Więcej', ICO.more]];
-const tabBtns = TABS.map((t, i) => `<button type="button" role="tab" id="tb-${t[0]}" data-tab="${t[0]}" aria-controls="tab-${t[0]}" aria-selected="${i ? 'false' : 'true'}"${i ? ' tabindex="-1"' : ''}>${t[2]}<span>${t[1]}</span></button>`).join('\n');
+const tabBtns = TABS.map((t, i) => `<button type="button" role="tab" id="tb-${t[0]}" data-tab="${t[0]}" aria-controls="tab-${t[0]}" aria-selected="${i ? 'false' : 'true'}"${i ? ' tabindex="-1"' : ''}><span class="tpill">${t[2]}</span><span>${t[1]}</span></button>`).join('\n');
 // Panele budowane przez trenera; podstrony z Więcej mają etykietę zakładki Więcej.
 const panel = (id, tabId) => `<section class="panel" id="tab-${id}" role="tabpanel" aria-labelledby="tb-${tabId || id}" hidden><div class="wrap" id="${id}-in"></div></section>`;
 
-const LIGHT_BG = '#F2F4F1', DARK_BG = '#0C110F';
+const LIGHT_BG = '#F2F3F1', DARK_BG = '#0B0C0E';
 const icons = fs.existsSync(path.join(SRC, 'icons')) ? fs.readdirSync(path.join(SRC, 'icons')).filter(f => /\.png$/.test(f)).sort() : [];
 const hasIcon = f => icons.indexOf(f) >= 0;
 if (!icons.length) console.warn('src/icons/ has no PNG icons: run  node tools/icons.js');
@@ -214,7 +214,7 @@ const html = `<!doctype html>
 <link rel="manifest" href="manifest.webmanifest">
 ${hasIcon('icon-192.png') ? '<link rel="icon" type="image/png" href="icons/icon-192.png">\n' : ''}${hasIcon('apple-touch-180.png') ? '<link rel="apple-touch-icon" href="icons/apple-touch-180.png">\n' : ''}<link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" media="print" onload="${FONT_ONLOAD}">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&display=swap" media="print" onload="${FONT_ONLOAD}">
 <style>
 ${css}
 ${playerCss}

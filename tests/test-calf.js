@@ -62,7 +62,7 @@ const toDone = async page => { let n = 0; while (!(await page.isVisible('#pl-don
   // 3) tydzień, biblioteka, strona łydki
   await go(page, 'tydzien');
   ok('3 planner: Friday is a long march, Wednesday still a run', /Długi marsz/.test(await t('#wk-2026-12-04')) && !/bieg/i.test((await t('#wk-2026-12-04')).replace('Rozciąganie po biegu', '')) && /Bieg spokojny/.test(await t('#wk-2026-12-02')) && /Biegi i marsze 0\/3/.test(await t('.wk-sum')), await t('#wk-2026-12-04'));
-  ok('3 planner: the calf is part of the rehab line', /Rehabilitacja ?Lekki dzień, Łydka/.test(await t('#wk-2026-12-05')));
+  ok('3 planner: Saturday has its own rows for the shoulder and the calf', (await page.locator('#wk-2026-12-05 .wk-rehab').count()) === 2 && /Bark: lekki dzień/.test(await t('#wk-2026-12-05')) && /Łydka ?Poziom 1/.test(await t('#wk-2026-12-05')), await t('#wk-2026-12-05'));
   await page.screenshot({ path: OUT + 'l-06-tydzien.png', fullPage: true });
   await go(page, 'bloki');
   ok('3 library: march blocks, HIIT waits for the calf', /Marsz ?ok\. 40 min · \+10 pkt/.test(await t('#bloki-in')) && /HIIT wróci po rehabilitacji łydki/.test(await t('#bloki-in')) && !/HIIT: Tabata/.test(await t('#bloki-in')));

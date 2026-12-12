@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 const OUT = path.join(__dirname, '..', 'src', 'icons');
-const BG = '#15201B', RING = '#E7EDEA', ACCENT = '#FF6A50';
+const BG = '#0B0C0E', RING = '#F4F5F6', ACCENT = '#D7FF3F'; // wygląd „Sportowy”: czarne tło, lewe kółko w kolorze volt
 
 // size: bok w px; inset: ile miejsca od krawędzi zostawić dla logo (maskable: logo w bezpiecznym kole 80%);
 // round: promień narożnika tła (0 = pełny kwadrat, Android sam przycina ikonę maskable)

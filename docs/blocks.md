@@ -184,8 +184,8 @@ hold item in a block: … kg? (target load set by an accepted proposal)
 
 ## Screens
 
-- **Dziś:** "Trening" with today's blocks (start, log, move, skip; done ones show their details and "Popraw wpis"), then the day's rehab sessions ("Rehabilitacja barku", with "i łydki" on calf days). The 7-day strip shows the block tracks.
-- **Tydzień:** the planner, Monday to Sunday with ‹ › for other weeks; the week's runs, climbs, km and the full-week bonus. Each day: the rehab line (automatic), the blocks with a "⋯" menu (start or log, move to another day of that week or a week later, skip or restore, remove), "Dodaj blok".
+- **Dziś:** "Trening" with today's blocks (start, log, move, skip; done ones show their details and "Popraw wpis"), then the day's rehab sessions ("Rehabilitacja barku", with "i łydki" on calf days; start, move, skip, docs/rehab.md → Changes per day). The 7-day strip shows the block tracks.
+- **Tydzień:** the planner, Monday to Sunday with ‹ › for other weeks; the week's runs, climbs, km and the full-week bonus. Each day: the rehab sessions, one row each with their own "⋯" menu (docs/rehab.md → Changes per day), the blocks with a "⋯" menu (start or log, move to another day of that week or a week later, skip or restore, remove), and "Dodaj": the rehab sessions the day can get first (group "Rehabilitacja"), then the blocks by track. Warnings (HIIT, strength or calf two days in a row) sit under the week summary.
 - **Wpis** (page, opened from Dziś, Tydzień or Dziennik; the tab it came from stays selected): the form for one block entry. "Dodaj trening spoza planu" in Dziennik opens it with a day and a block to choose.
 - **Więcej → Bloki treningowe:** "Mój tydzień" (remove and add blocks per weekday, back to the start week) and the library by track (edit, copy, delete own, back to the start version, new block).
 - **Blok** (editor page): name, track, how it's logged, description; minutes and target km for untimed blocks; for timed blocks the gap between exercises, rounds and the rest between them, and the exercises (type, sets, seconds or reps, rest, notes; reorder, remove, add from the catalogue).

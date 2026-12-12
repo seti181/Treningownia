@@ -31,6 +31,7 @@ Ours, conservative, to tune with the owner: sets and repetitions, "3 good sessio
 ## Days and the player
 
 - Tuesday, Thursday and Saturday (`DAYS`). `PLAN.dayPlan()` appends the calf session after the day's shoulder session. The day after a calf session is always free, so a late session moves the rest day with it. "Zacznij teraz" on the calf page runs it on any day.
+- Like the shoulder sessions, the calf session can be moved, skipped, removed or added on any day (docs/rehab.md → Changes per day; stored as `rdays[day].c`). The day after a session planned by hand is free too, as after a done one. The calf on two days in a row only warns ("Łydka dwa dni z rzędu (Cz i Pt). Plan daje łydce dzień przerwy.").
 - The shoulder session's done screen has "Dalej: łydka", which continues in the same player (`nextCalf()`); the shoulder and the calf get their own pain rating. In rehab phase 1 that is the after-work session.
 - Sessions are stored in `log[day].lydka`, next to the shoulder's. `hasLog()` ignores them, so they don't move shoulder phases, breaks or the shoulder's morning check.
 - Morning question on Dziś the day after a calf session (or a walk-jog): "Jak zwykle" or "Bardziej napięta albo boli" (`calf.am`).
@@ -46,7 +47,7 @@ Ours, conservative, to tune with the owner: sets and repetitions, "3 good sessio
 | HIIT (jumps) | hidden in the library, dropped from Mój tydzień, a warning if planned by hand | back |
 | Calf stretch in the stretching blocks | left out (`BLOCKS.dayBlock`) | back |
 | Run proposals, 5 km test | paused | paused |
-| Weekly challenges | no km or long-run goals; "Łydka regularnie" instead; marches count in "Pełny tydzień" | same |
+| Weekly challenges | no km or long-run goals; "Łydka regularnie" instead (every calf day of the week: planned, skipped ones included, or done; a moved session keeps the target, a removed one lowers it); marches count in "Pełny tydzień" | same |
 
 - A day changed by hand before the injury gets marches too; a day changed later stays as set. A run already logged on the start day stays in its place.
 - Runs and marches ask about **calf** pain (`cp` in the entry), so it never counts as shoulder pain.
@@ -68,10 +69,11 @@ calf: { side: null | 'r' | 'l', start, run, end: null | 'YYYY-MM-DD', step: 0..1
 
 ## Screens
 
-- **Dziś:** the one-time start question, the morning question, the calf card under "Rehabilitacja barku i łydki", a line under "Trening" saying why there are marches.
+- **Dziś:** the one-time start question, the morning question, the calf card under "Rehabilitacja barku i łydki" (Zacznij, Przenieś, Pomiń), a line under "Trening" saying why there are marches.
+- **Tydzień:** a "Łydka" row on its days, with the same menu as the shoulder rows.
 - **Więcej → Rehabilitacja łydki:** level and count, the seven levels, set by hand, the running checks, the calf pain chart, pain rules, end.
 - **Atlas:** category "Łydka" (`#ruchy-lydka`), 12 exercises, drawn close up on the legs (docs/rehab.md → animation engine).
 
 ## Tests
 
-`tests/test-calf-logic.js` (Node) and `tests/test-calf.js` (Playwright, screenshots `shots/l-*.png`).
+`tests/test-calf-logic.js` (Node) and `tests/test-calf.js` (Playwright, screenshots `shots/l-*.png`); moving, adding and the warnings also in `tests/test-rehab-days.js` (`shots/rd-*.png`).

@@ -28,6 +28,7 @@ const ICON = {
   x: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
   chev: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   left: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  play: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.8v10.4L13 8z" fill="currentColor"/></svg>',
   trash: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.8 4.5h10.4M6.3 4.5V2.9h3.4v1.6M4.3 4.5l.6 8.6h6.2l.6-8.6M6.7 7v3.6M9.3 7v3.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 };
 const BADGE_ICON = {
@@ -43,7 +44,7 @@ const relDay = (d, today) => (d === today ? 'dziś' : d === PL.addDays(today, -1
 const ago = (d, today) => { const n = PL.diff(d, today); return n <= 0 ? 'dziś' : n === 1 ? 'wczoraj' : dni(n) + ' temu'; };
 const pomiary = n => n + ' ' + plural(n, 'pomiar', 'pomiary', 'pomiarów');
 const gtag = (name, cls) => `<span class="gtag ${PL.gradeBand(name)}${cls ? ' ' + cls : ''}"><span>${esc(name)}</span></span>`;
-const tape = ph => `<span class="tape" style="--c:var(${PL.PHASES[ph].c})"><span>${PL.PHASES[ph].tape}</span></span>`;
+const tape = ph => `<span class="tape" style="--c:var(--rehab)"><span>${PL.PHASES[ph].tape}</span></span>`;
 // Nagłówek podstrony z zakładki Więcej: przycisk powrotu nad tytułem.
 function subHead(eyebrow, title) {
   return `<header class="t-head"><button type="button" class="back-btn" data-act="tab" data-v="wiecej">${ICON.left}Więcej</button><p class="eyebrow">${esc(eyebrow)}</p><h1 class="t-title">${esc(title)}</h1></header>`;
@@ -114,15 +115,17 @@ function todayHTML(st, today, sync, now, prog, ui) {
   h += weightQuickHTML(st, today, ui || {}, 'wq', true);
   if (API.todayBlocksHTML) h += API.todayBlocksHTML(st, today, prog);
 
-  // sesje rehabilitacji (po jej zakończeniu: tylko profilaktyka, bez lekkich dni)
-  if (st.rehabDone) dp.sessions = dp.sessions.filter(s => s.id !== 'lekki');
+  // sesje rehabilitacji: z planu fazy albo ze zmian dnia (przenieś, pomiń); po końcu rehabilitacji bez lekkich dni
   const calf = dp.sessions.find(s => s.id === 'lydka'), bark = dp.sessions.filter(s => s !== calf);
-  const head = (bark.length ? (st.rehabDone ? 'Profilaktyka barku' : 'Rehabilitacja barku') + (calf ? ' i łydki' : '') : calf ? 'Rehabilitacja łydki' : '');
-  if (head) h += `<h2 class="sub-h">${head}</h2>`;
-  const firstOpen = dp.practice ? 0 : dp.sessions.findIndex(s => !PL.isDone(st, today, s.id));
+  const anyBark = dp.all.some(s => s.id !== 'lydka'), anyCalf = dp.all.some(s => s.id === 'lydka');
+  const head = (anyBark ? (st.rehabDone ? 'Profilaktyka barku' : 'Rehabilitacja barku') + (anyCalf ? ' i łydki' : '') : anyCalf ? 'Rehabilitacja łydki' : '');
+  if (head) h += `<h2 class="sub-h">${head}<button type="button" class="linkish sub-link" data-act="tab" data-v="tydzien">Zmień dni</button></h2>`;
+  const firstOpen = dp.practice ? dp.all[0] : dp.all.find(s => !s.skip && !PL.isDone(st, today, s.id));
+  const warns = dp.practice ? [] : PL.rehabNotes(st, today, 2, today);
+  const red = st.morning[today] === 'red';
   h += '<div class="sessions">';
-  dp.sessions.forEach((s, i) => {
-    const practice = dp.practice && s !== calf; // łydka zapisuje się także przed startem planu barku
+  dp.all.forEach(s => {
+    const practice = dp.practice && s.id !== 'lydka'; // łydka zapisuje się także przed startem planu barku
     const lg = !practice && st.log[today] && st.log[today][s.id];
     const done = !!(lg && lg.done);
     const mins = Math.round(PL.seconds(s) / 60);
@@ -130,34 +133,45 @@ function todayHTML(st, today, sync, now, prog, ui) {
     s.blocks.forEach(b => { const nm = /^izo-/.test(b.ex) ? 'Izometria w 5 kierunkach' : PL.NAMES[b.ex]; if (list.indexOf(nm) < 0) list.push(nm); });
     let wait = '';
     if (calf && s === bark[bark.length - 1] && !practice && !done && !PL.isDone(st, today, calf.id)) wait = `<p class="sess-then">Zaraz po niej łydka, ok. ${Math.round(PL.seconds(calf) / 60)} min.</p>`;
-    if (!practice && !done && s.id === 'wieczor') {
+    if (!practice && !done && !s.skip && s.id === 'wieczor') {
       const am = st.log[today] && st.log[today].rano;
       if (am && am.done && am.at && now && now < am.at + 6 * 3600e3) {
         const t = new Date(am.at + 6 * 3600e3);
         wait += `<p class="sess-wait">Najlepiej po ${pad(t.getHours())}:${pad(t.getMinutes())}, 6 h po porannej sesji.</p>`;
       }
     }
+    const isCalf = s.id === 'lydka';
+    const warn = done || s.skip ? '' : warns.filter(n => (n.kind === 'lydka' && isCalf) || (n.kind === 'bark' && /^(sila|drabinka)$/.test(s.id))).map(n => `<p class="blk-warn">${esc(n.text)}</p>`).join('');
     const pts = done ? (prog.byEntry[today + '|' + s.id] || 0) : sessPreview(s);
-    const state = done ? `<p class="sess-state ${painLevel(lg.pain)}">${ICON.check}${lg.partial ? 'Przerwane' : 'Zrobione'}${lg.pain != null ? ' · ból ' + lg.pain + '/10' : ''}</p>` : '';
-    const btn = practice ? 'Wypróbuj teraz' : done ? 'Zrób jeszcze raz' : 'Zacznij';
-    const next = i === firstOpen;
-    h += `<article class="sess${done ? ' is-done' : ''}${next ? ' is-next' : ''}" style="--c:var(${P.c})">
-<div class="sess-top"><p class="sess-label">${esc(s.label)} · ok. ${mins} min</p><span class="sess-pts${done ? ' got' : ''}">${practice ? 'próba' : (done ? '' : '+') + pts + ' pkt'}</span></div>
-<h2 class="sess-title">${esc(s.title)}</h2>
+    const state = done ? `<p class="sess-state ${painLevel(lg.pain)}">${ICON.check}${lg.partial ? 'Przerwane' : 'Zrobione'}${lg.pain != null ? ' · ból ' + lg.pain + '/10' : ''}</p>` : s.skip ? '<p class="sess-state">Pominięte</p>' : '';
+    const next = s === firstOpen;
+    const ds = `data-d="${today}" data-s="${s.id}"`;
+    let acts;
+    if (practice) acts = `<button type="button" class="go" data-act="start" data-s="${s.id}">Wypróbuj teraz</button>`;
+    else if (done) acts = `<button type="button" class="go secondary" data-act="start" data-s="${s.id}">Zrób jeszcze raz</button>`;
+    else if (s.skip) acts = `<div class="choices blk-acts"><button type="button" class="chip-btn sm" data-act="r-skip" ${ds} data-v="0">Przywróć</button></div>`;
+    else {
+      acts = `<button type="button" class="go${next ? '' : ' secondary'}" data-act="start" data-s="${s.id}">${ICON.play}Zacznij</button><div class="choices blk-acts">` +
+        (red && !isCalf ? '' : `<button type="button" class="chip-btn sm" data-act="r-move-open" ${ds}>Przenieś</button>`) +
+        `<button type="button" class="chip-btn sm" data-act="r-skip" ${ds} data-v="1">Pomiń</button></div>`;
+    }
+    const ico = isCalf ? 'Ł' : P.tape;
+    h += `<article class="sess${done ? ' is-done' : ''}${s.skip ? ' is-skip' : ''}${next ? ' is-next' : ''}" style="--c:var(${isCalf ? '--calf' : '--rehab'})">
+<div class="sess-top"><span class="sess-ico" aria-hidden="true">${ico}</span><div class="sess-hd"><p class="sess-label">${esc(s.label)} · ok. ${mins} min</p><h2 class="sess-title">${esc(s.title)}</h2></div>` +
+      `<p class="sess-pts${done ? ' got' : ''}">${practice ? 'próba' : `<b>${done ? '' : '+'}${pts}</b> pkt`}</p></div>
 <p class="sess-list">${list.map(esc).join(' · ')}</p>
-${state}${wait}
-<button type="button" class="go${next ? '' : ' secondary'}" data-act="start" data-s="${s.id}">${btn}</button>
+${state}${wait}${warn}${acts}
 </article>`;
   });
   h += '</div>';
-  if (dp.sessions.length) h += '<p class="pain-rule"><b>Ból w trakcie najwyżej 3/10</b>, a następnego ranka jak zwykle. Ostry ból, przeskakiwanie w barku albo mrowienie: przerwij i skonsultuj się.</p>';
+  if (dp.all.length) h += '<p class="pain-rule"><b>Ból w trakcie najwyżej 3/10</b>, a następnego ranka jak zwykle. Ostry ból, przeskakiwanie w barku albo mrowienie: przerwij i skonsultuj się.</p>';
   // wspinanie jest teraz blokiem w planie tygodnia (z przypomnieniem o barku), więc notatka rehabilitacji o nim znika
   const notes = dp.notes.filter(n => n.tag !== 'Wspinanie');
   if (notes.length) h += '<ul class="notes">' + notes.map(n => `<li><span class="note-tag">${esc(n.tag)}</span>${esc(n.text)}</li>`).join('') + '</ul>';
 
   // mini postęp
   const lc = prog.climb, lr = prog.run;
-  h += `<section class="mini card" aria-label="Twoje poziomy"><div class="mini-main"><p class="mini-top"><b>${prog.total} pkt</b><span class="mini-streak${prog.streak ? '' : ' is-zero'}">${ICON.flame}${dni(prog.streak)} z rzędu</span></p>` +
+  h += `<section class="mini card" aria-label="Twoje poziomy"><div class="mini-main"><p class="mini-top"><span class="mini-pts"><b>${prog.total}</b> pkt</span><span class="mini-streak${prog.streak ? '' : ' is-zero'}">${ICON.flame}${dni(prog.streak)} z rzędu</span></p>` +
     `<div class="mini-lv">${gtag(lc.name)}<div><p class="mini-k">Wspinanie</p>${bar(lc.pct)}<p class="mini-next">${levelLine(lc)}</p></div></div>` +
     `<div class="mini-lv">${rtag(lr.short)}<div><p class="mini-k">Bieganie</p>${bar(lr.pct, 'run')}<p class="mini-next">${levelLine(lr)}</p></div></div></div>` +
     `<button type="button" class="chip-btn" data-act="tab" data-v="postep">Postęp</button></section>`;
@@ -173,9 +187,12 @@ ${state}${wait}
     const bl = BLK() ? BLK().dayView(st, d).filter(x => x.block && !x.skip) : [];
     const tracks = [];
     bl.forEach(x => { if (x.block.t !== 'rozc' && tracks.indexOf(x.block.t) < 0) tracks.push(x.block.t); });
-    const what = tracks.length ? tracks.map(t => BLK().TRACKS[t].short).join(' ') : p.sessions[0].short;
-    const label = (isToday ? 'Dziś, ' : '') + PL.longDate(d) + ': ' + bl.map(x => x.block.name).concat(p.sessions.map(s => 'rehabilitacja ' + s.label)).join(', ') + (full ? '; rehabilitacja zrobiona' : '');
-    h += `<li class="day${isToday ? ' is-today' : ''}${full ? ' is-done' : ''}" aria-label="${esc(label)}"><span class="d-name">${isToday ? 'Dziś' : PL.DSHORT[wd]}</span><span class="d-num">${PL.parse(d).getDate()}</span><span class="d-what">${full ? ICON.check : ''}${esc(what)}</span>${tracks.length ? `<span class="d-extra">${esc(p.sessions[0].short)}</span>` : ''}</li>`;
+    // dzień może nie mieć sesji rehabilitacji (usunięte albo po końcu rehabilitacji)
+    const rs = p.sessions.length ? p.sessions[0].short : '';
+    const what = tracks.length ? tracks.map(t => BLK().TRACKS[t].short).join(' ') : rs || 'Wolne';
+    const parts = bl.map(x => x.block.name).concat(p.sessions.map(s => 'rehabilitacja ' + s.label));
+    const label = (isToday ? 'Dziś, ' : '') + PL.longDate(d) + ': ' + (parts.length ? parts.join(', ') : 'bez treningu') + (full ? '; rehabilitacja zrobiona' : '');
+    h += `<li class="day${isToday ? ' is-today' : ''}${full ? ' is-done' : ''}" aria-label="${esc(label)}"><span class="d-name">${isToday ? 'Dziś' : PL.DSHORT[wd]}</span><span class="d-num">${PL.parse(d).getDate()}</span><span class="d-what">${full ? ICON.check : ''}${esc(what)}</span>${tracks.length && rs ? `<span class="d-extra">${esc(rs)}</span>` : ''}</li>`;
   }
   h += '</ol>';
   h += `<p class="sync">${esc(sync || '')}</p>`;

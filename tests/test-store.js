@@ -51,4 +51,17 @@ check('backup: importing into an empty device restores everything', S.canon(imp)
 // wrogi plik kopii: klucz __proto__ w props nie podmienia prototypu
 const evil = S.sanitize(JSON.parse('{"props":{"__proto__":{"s":"ok","d":"2026-11-01","at":1,"text":"x"},"bieg:a:30":{"s":"no","d":"2026-11-01","at":1}}}'), '2026-11-03');
 check('sanitize: a "__proto__" proposal id is dropped', Object.getPrototypeOf(evil.props) === Object.prototype && evil.props.s === undefined && Object.keys(evil.props).join() === 'bieg:a:30');
+
+// zmiany dnia w rehabilitacji: późniejszy zapis dnia wygrywa, także po wyczyszczeniu historii na drugim urządzeniu
+const r1 = base(), r2 = base();
+r1.rdays['2026-11-03'] = { b: [{ s: 'rano' }], ph: 1, at: T(2, 8) };
+r2.rdays['2026-11-03'] = { b: [], ph: 1, at: T(2, 9) };
+r2.rdays['2026-11-04'] = { c: 'skip', at: T(2, 9) };
+const rm = S.merge(r1, r2);
+check('merge: rehab day changes, the later one wins per day', rm.rdays['2026-11-03'].b.length === 0 && rm.rdays['2026-11-04'].c === 'skip' && S.canon(S.merge(r2, r1)) === S.canon(rm));
+const rw = base(); rw.epoch = T(3, 8); rw.updated = T(3, 8);
+check('merge: rehab day changes survive a history wipe on the other device', S.merge(rw, r1).rdays['2026-11-03'].b[0].s === 'rano');
+const rs = S.sanitize({ rdays: { '2026-11-05': { b: [{ s: 'rano' }, { s: 'rano' }, { s: 'lydka' }, { s: 'constructor' }, { s: 'sila', skip: true }], ph: 2, c: 'x', at: 5 }, 'zły': { b: [] }, '2026-11-06': { del: true, at: 3 }, '2026-11-07': { c: 'off', at: 4 } } }, '2026-11-01');
+check('sanitize: rehab day changes keep known sessions once, the calf only in c', JSON.stringify(rs.rdays['2026-11-05']) === '{"at":5,"b":[{"s":"rano"},{"s":"sila","skip":true}],"ph":2}' && rs.rdays['2026-11-06'].del && rs.rdays['2026-11-07'].c === 'off' && !('zły' in rs.rdays), JSON.stringify(rs.rdays));
+check('sanitize keeps rehab day changes through a round trip', S.canon(S.sanitize(JSON.parse(JSON.stringify(rm)), '2026-11-01')) === S.canon(rm));
 finish([]);

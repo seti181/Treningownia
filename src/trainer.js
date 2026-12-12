@@ -492,6 +492,21 @@ function blockAction(act, b, t) {
       focusIn('[data-act="wk-open"][data-d="' + to + '"][data-k="' + nk + '"]');
       return true;
     }
+    // rehabilitacja: zmiany jednego dnia (docs/rehab.md → Changes per day)
+    case 'r-skip': PL.rSkip(state, d, b.dataset.s, b.dataset.v === '1', now()); ui.wkOpen = ''; commit(); toast(b.dataset.v === '1' ? 'Pominięte' : 'Przywrócone'); return true;
+    case 'r-remove': PL.rRemove(state, d, b.dataset.s, now()); ui.wkOpen = ''; commit(); toast('Usunięte z dnia'); return true;
+    case 'r-add': PL.rAdd(state, d, b.dataset.s, now()); ui.wkAdd = ''; commit(); toast('Dodane: ' + PL.rname(b.dataset.s, state.phase)); focusIn('.wk-plus[data-d="' + cssEsc(String(d)) + '"]'); return true;
+    case 'r-move-open': { const key = d + '|r:' + b.dataset.s; ui.wkOff = Math.round(PL.diff(BL.weekStart(t), BL.weekStart(d)) / 7); ui.wkOpen = ui.wkMove = key; stale.tydzien = true; showTab('tydzien', { scroll: false }); scrollToEl('wk-' + d); return true; }
+    case 'r-move': {
+      const to = b.dataset.v, s = b.dataset.s;
+      if (!PL.rMove(state, d, s, to, now())) return true;
+      ui.wkMove = ''; ui.wkOpen = to + '|r:' + s;
+      if (BL.weekStart(to) !== BL.weekStart(PL.addDays(BL.weekStart(t), (ui.wkOff || 0) * 7))) ui.wkOff = Math.round(PL.diff(BL.weekStart(t), BL.weekStart(to)) / 7);
+      commit();
+      toast(PL.rname(s, state.phase) + ' → ' + (to === t ? 'dziś' : PL.longDate(to)));
+      focusIn('[data-act="wk-open"][data-d="' + cssEsc(to) + '"][data-k="' + cssEsc('r:' + s) + '"]');
+      return true;
+    }
     case 'wk-open': { const key = d + '|' + k; ui.wkOpen = ui.wkOpen === key ? '' : key; ui.wkMove = ''; renderPanel('tydzien'); return true; }
     case 'wk-move': { const key = d + '|' + k; ui.wkMove = ui.wkMove === key ? '' : key; renderPanel('tydzien'); return true; }
     case 'wk-add': ui.wkAdd = d || ''; ui.wkOpen = ''; renderPanel('tydzien'); if (d) focusIn('[data-act="b-add"][data-d="' + d + '"]'); else focusIn('#tydzien-in .wk-plus'); return true;

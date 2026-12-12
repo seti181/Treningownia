@@ -125,6 +125,20 @@ function sanitizeBlocks(o, d) {
       .map(i => (i.skip ? { k: i.k, b: i.b, skip: true } : { k: i.k, b: i.b }));
     d.days[day] = { items, at: at(x) };
   });
+  // zmiany dnia w rehabilitacji: { b: [{ s, skip? }], ph, c: 'on' | 'skip' | 'off', at } albo znacznik { del, at }
+  if (isObj(o.rdays)) Object.keys(o.rdays).sort().slice(-800).forEach(day => {
+    const x = o.rdays[day];
+    if (!DATE.test(day) || !isObj(x)) return;
+    if (x.del) { d.rdays[day] = { del: true, at: at(x) }; return; }
+    const r = { at: at(x) }, seen = {};
+    if (Array.isArray(x.b) && [1, 2, 3, 4, 5].indexOf(x.ph) >= 0) {
+      r.b = x.b.filter(i => isObj(i) && PL.RIDS.indexOf(i.s) >= 0 && i.s !== 'lydka' && !seen[i.s] && (seen[i.s] = 1)).slice(0, 6)
+        .map(i => (i.skip ? { s: i.s, skip: true } : { s: i.s }));
+      r.ph = x.ph;
+    }
+    if (['on', 'skip', 'off'].indexOf(x.c) >= 0) r.c = x.c;
+    d.rdays[day] = r;
+  });
   if (isObj(o.blog)) Object.keys(o.blog).sort().slice(-4000).forEach(day => {
     if (!DATE.test(day) || !isObj(o.blog[day])) return;
     Object.keys(o.blog[day]).slice(0, 20).forEach(k => {
@@ -134,10 +148,10 @@ function sanitizeBlocks(o, d) {
     });
   });
 }
-// Bloki, tydzień, dni i dziennik bloków łączą się zawsze (także po wyczyszczeniu historii rehabilitacji):
+// Bloki, tydzień, dni (bloków i rehabilitacji) i dziennik bloków łączą się zawsze (także po wyczyszczeniu historii rehabilitacji):
 // dla każdego bloku, dnia i wpisu wygrywa późniejszy zapis, znaczniki usunięcia też.
 function mergeBlocks(out, other) {
-  ['blocks', 'days', 'projects'].forEach(key => Object.keys(other[key] || {}).forEach(id => {
+  ['blocks', 'days', 'projects', 'rdays'].forEach(key => Object.keys(other[key] || {}).forEach(id => {
     out[key] = out[key] || {};
     const x = other[key][id], y = out[key][id];
     if (!y || at(x) > at(y)) out[key][id] = clone(x);

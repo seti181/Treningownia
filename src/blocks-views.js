@@ -6,6 +6,9 @@ const PL = G.PLAN, BL = G.BLOCKS, V = G.VIEWS;
 const { esc, cap, dayMon, relDay, plural, ICON, painLevel } = V;
 const TR = BL.TRACKS;
 const ttape = t => `<span class="tape" style="--c:var(${TR[t].c})"><span>${TR[t].tape}</span></span>`;
+// Rehabilitacja w planerze: znacznik fazy barku albo łydki (ph = null).
+const CALF_SID = 'lydka';
+const rtape = ph => (ph ? `<span class="tape" style="--c:var(--rehab)"><span>${PL.PHASES[ph].tape}</span></span>` : '<span class="tape" style="--c:var(--calf)"><span>Ł</span></span>');
 const DOW_ORDER = [1, 2, 3, 4, 5, 6, 0];
 const MORE = '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="8" r="1.6" fill="currentColor"/><circle cx="8" cy="8" r="1.6" fill="currentColor"/><circle cx="12.5" cy="8" r="1.6" fill="currentColor"/></svg>';
 const PLUS = '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
@@ -275,8 +278,8 @@ function todayBlocksHTML(st, today, prog) {
     const pts = e ? (prog.byEntry[today + '|b:' + x.k] || 0) : ptsOf(b) + BL.RATE_PTS;
     const ds = `data-d="${today}" data-k="${esc(x.k)}"`;
     h += `<article class="sess blk${e ? ' is-done' : ''}${x.skip ? ' is-skip' : ''}${i === firstOpen ? ' is-next' : ''}" style="--c:var(${TR[t].c})">
-<div class="sess-top"><p class="sess-label">${esc(TR[t].name)}${b && !e ? ' · ' + minsOf(b) : ''}</p><span class="sess-pts${e ? ' got' : ''}">${e ? '' : '+'}${pts} pkt</span></div>
-<h2 class="sess-title">${esc(name)}</h2>`;
+<div class="sess-top"><span class="sess-ico" aria-hidden="true">${TR[t].tape}</span><div class="sess-hd"><p class="sess-label">${esc(TR[t].name)}${b && !e ? ' · ' + minsOf(b) : ''}</p><h2 class="sess-title">${esc(name)}</h2></div>` +
+      `<p class="sess-pts${e ? ' got' : ''}"><b>${e ? '' : '+'}${pts}</b> pkt</p></div>`;
     if (e) {
       h += `<p class="sess-state ${painLevel(e.pain)}">${ICON.check}Zrobione${detail(e, st, today) ? ' · ' + esc(detail(e, st, today)) : ''}</p>${e.note ? `<p class="blk-note">${esc(e.note)}</p>` : ''}` +
         `<div class="choices blk-acts"><button type="button" class="chip-btn sm" data-act="b-log" ${ds}>Popraw wpis</button></div>`;
@@ -287,7 +290,7 @@ function todayBlocksHTML(st, today, prog) {
     } else {
       h += `<p class="sess-list">${esc(b.kind === 'run' ? b.note : summary(b))}</p>${hiitWarn(st, today, x.b)}${runInfo(st, b, today)}${hangInfo(st, b, today)}${b.kind === 'climb' ? projectsLine(st) : ''}${b.kind === 'climb' && BL.climbNote(st) ? `<p class="blk-warn">${esc(BL.climbNote(st))}</p>` : ''}`;
       h += timedRun(b)
-        ? `<button type="button" class="go${i === firstOpen ? '' : ' secondary'}" data-act="b-start" ${ds}>${b.kind === 'run' ? 'Zacznij z zegarem' : 'Zacznij'}</button>`
+        ? `<button type="button" class="go${i === firstOpen ? '' : ' secondary'}" data-act="b-start" ${ds}>${ICON.play}${b.kind === 'run' ? 'Zacznij z zegarem' : 'Zacznij'}</button>`
         : `<button type="button" class="go${i === firstOpen ? '' : ' secondary'}" data-act="b-log" ${ds}>Zapisz trening</button>`;
       h += `<div class="choices blk-acts">${timedRun(b) ? `<button type="button" class="chip-btn sm" data-act="b-log" ${ds}>${b.kind === 'run' ? 'Zapisz bez zegara' : 'Zapisz bez zegara'}</button>` : ''}` +
         `<button type="button" class="chip-btn sm" data-act="b-move-open" ${ds}>Przenieś</button><button type="button" class="chip-btn sm" data-act="b-skip" data-v="1" ${ds}>Pomiń</button></div>`;
@@ -314,19 +317,39 @@ function weekHTML(st, today, ui, prog) {
     `<button type="button" class="icon-btn" data-act="wk-next" aria-label="Następny tydzień">${ICON.chev}</button></div>`;
   h += `<div class="wk-sum card"><span>${ws.calf ? 'Biegi i marsze' : 'Biegi'} <b>${ws.runs}</b>/${BL.WEEK_RUNS}</span><span>Wspinanie <b>${ws.climbs}</b>/${BL.WEEK_CLIMBS}</span><span><b>${BL.fmtKm(ws.km)}</b> km</span></div>`;
   h += phaseLine(st, from) + calfLine(st, from, PL.addDays(from, 6));
-  h += BL.hiitNotes(st, from).map(n => `<p class="blk-warn wk-warn">${esc(n.text)}</p>`).join('');
+  h += BL.hiitNotes(st, from).concat(PL.rehabNotes(st, from, 7, today)).map(n => `<p class="blk-warn wk-warn">${esc(n.text)}</p>`).join('');
   h += challengesHTML(BL.challenges(st, from), { title: 'Wyzwania tygodnia' });
   h += '<ol class="wk">';
   for (let i = 0; i < 7; i++) {
     const d = PL.addDays(from, i), isToday = d === today, past = d < today;
     h += `<li class="wk-day card${isToday ? ' is-today' : ''}${past ? ' is-past' : ''}" id="wk-${d}"><h2 class="wk-h"><span>${isToday ? 'Dziś' : esc(cap(PL.DAYS[PL.dow(d)]))}</span><small>${esc(dayMon(d))}</small></h2><ul class="wk-list">`;
-    // rehabilitacja: automatycznie z planu, bez przenoszenia
+    // rehabilitacja: każda sesja osobno, z tym samym menu co bloki (zmiana dotyczy tylko tego dnia)
     const dp = PL.dayPlan(d, st);
-    if (st.rehabDone) dp.sessions = dp.sessions.filter(s => s.id !== 'lekki');
-    if (dp.sessions.length && (!dp.practice || d >= st.start)) {
-      const done = dp.sessions.filter(s => PL.isDone(st, d, s.id)).length;
-      h += `<li class="wk-s wk-rehab"><span class="wk-k"><span class="tape" style="--c:var(${PL.PHASES[dp.phase].c})"><span>${PL.PHASES[dp.phase].tape}</span></span></span><span class="wk-t"><b>Rehabilitacja</b><small>${esc(dp.sessions.map(s => s.label).join(', '))}${done ? ' · zrobione ' + done + '/' + dp.sessions.length : ''}</small></span>${done && done >= dp.sessions.length ? ICON.check : ''}</li>`;
-    }
+    if (!dp.practice) dp.all.forEach(s => {
+      const done = PL.isDone(st, d, s.id), k = 'r:' + s.id, key = d + '|' + k, open = ui.wkOpen === key && !done;
+      const isCalf = s.id === CALF_SID, name = PL.rname(s.id, dp.phase);
+      const ds = `data-d="${d}" data-k="${k}" data-s="${s.id}"`;
+      const sub = done ? 'zrobione' : s.skip ? 'pominięte' : s.title + ' · ok. ' + Math.round(PL.seconds(s) / 60) + ' min';
+      const redLight = st.morning[d] === 'red' && !isCalf;
+      h += `<li class="wk-s wk-rehab${done ? ' is-done' : ''}${s.skip ? ' is-skip' : ''}"><span class="wk-k">${rtape(isCalf ? null : dp.phase)}</span><span class="wk-t"><b>${esc(name)}</b><small>${esc(sub)}</small></span>` +
+        (done ? ICON.check : `<button type="button" class="icon-btn" data-act="wk-open" ${ds} aria-expanded="${open ? 'true' : 'false'}" aria-label="Opcje: ${esc(name)}, ${esc(dayMon(d))}">${MORE}</button>`) + '</li>';
+      if (!open) return;
+      h += '<li class="wk-acts"><div class="choices">';
+      if (d === today && !s.skip) h += `<button type="button" class="chip-btn sm primary" data-act="start" data-s="${s.id}">Zacznij</button>`;
+      if (!redLight) h += `<button type="button" class="chip-btn sm" data-act="wk-move" ${ds} aria-expanded="${ui.wkMove === key ? 'true' : 'false'}">Przenieś</button>`;
+      h += s.skip ? `<button type="button" class="chip-btn sm" data-act="r-skip" data-v="0" ${ds}>Przywróć</button>` : `<button type="button" class="chip-btn sm" data-act="r-skip" data-v="1" ${ds}>Pomiń</button>`;
+      h += `<button type="button" class="chip-btn sm" data-act="r-remove" ${ds}>Usuń z dnia</button></div>`;
+      if (ui.wkMove === key && !redLight) {
+        h += `<p class="wk-mv-l">Przenieś na:</p><div class="choices wk-days">`;
+        for (let j = 0; j < 7; j++) {
+          const t2 = PL.addDays(from, j);
+          if (t2 === d) continue;
+          h += `<button type="button" class="chip-btn sm" data-act="r-move" ${ds} data-v="${t2}">${t2 === today ? 'Dziś' : esc(PL.DSHORT[PL.dow(t2)] + ' ' + PL.parse(t2).getDate())}</button>`;
+        }
+        h += `<button type="button" class="chip-btn sm" data-act="r-move" ${ds} data-v="${PL.addDays(d, 7)}">Za tydzień</button></div>`;
+      }
+      h += '</li>';
+    });
     BL.dayView(st, d).forEach(x => {
       const b = x.block, e = x.entry, t = b ? b.t : (e && e.t) || 'rozc';
       const key = d + '|' + x.k, open = ui.wkOpen === key;
@@ -362,8 +385,10 @@ function weekHTML(st, today, ui, prog) {
     });
     h += '</ul>';
     if (ui.wkAdd === d) {
-      h += `<div class="wk-add"><p class="wk-mv-l">Dodaj blok:</p>${blockChips(st, 'b-add', `data-d="${d}"`)}<button type="button" class="linkish" data-act="wk-add" data-d="">Anuluj</button></div>`;
-    } else h += `<button type="button" class="chip-btn sm wk-plus" data-act="wk-add" data-d="${d}">${PLUS}Dodaj blok</button>`;
+      const ra = PL.rehabAddable(st, d);
+      const rehab = ra.length ? `<p class="pick-g">Rehabilitacja</p><div class="choices">${ra.map(s => `<button type="button" class="chip-btn sm" data-act="r-add" data-d="${d}" data-s="${s}">${esc(PL.rname(s, st.phase))}</button>`).join('')}</div>` : '';
+      h += `<div class="wk-add"><p class="wk-mv-l">Dodaj:</p>${blockChips(st, 'b-add', `data-d="${d}"`, rehab)}<button type="button" class="linkish" data-act="wk-add" data-d="">Anuluj</button></div>`;
+    } else h += `<button type="button" class="chip-btn sm wk-plus" data-act="wk-add" data-d="${d}">${PLUS}Dodaj</button>`;
     h += '</li>';
   }
   h += '</ol>';
@@ -371,8 +396,8 @@ function weekHTML(st, today, ui, prog) {
   return h;
 }
 // Wybór bloku: przyciski pogrupowane według rodzaju.
-function blockChips(st, act, attrs) {
-  let h = '<div class="pick">';
+function blockChips(st, act, attrs, pre) {
+  let h = '<div class="pick">' + (pre || '');
   BL.TRACK_IDS.forEach(t => {
     const list = BL.allBlocks(st).filter(b => b.t === t);
     if (!list.length) return;

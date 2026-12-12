@@ -72,7 +72,8 @@ function session(st, d, force) {
 // Dni łydki w tygodniu od poniedziałku from (do wyzwania tygodnia).
 function weekDays(st, from) {
   let n = 0;
-  for (let i = 0; i < 7; i++) { const d = PL.addDays(from, i); if (mode(st, d) && DAYS.indexOf(PL.dow(d)) >= 0) n++; }
+  // dni z łydką w planie (także pominiętą i przeniesioną ręcznie) albo zrobioną
+  for (let i = 0; i < 7; i++) { const d = PL.addDays(from, i); if (mode(st, d) && (PL.isDone(st, d, SID) || PL.rehabItems(st, d).some(x => x.s === SID))) n++; }
   return n;
 }
 

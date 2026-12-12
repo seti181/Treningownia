@@ -11,7 +11,7 @@ const TRACKS = {
   marsz: { name: 'Marsz', short: 'Marsz', tape: 'M', c: '--p0', pts: 10 },
   wspin: { name: 'Wspinanie', short: 'Wspin.', tape: 'W', c: '--p4', pts: 15 },
   palce: { name: 'Palce', short: 'Palce', tape: 'P', c: '--p3', pts: 12 },
-  sila: { name: 'Siła', short: 'Siła', tape: 'S', c: '--accent', pts: 12 },
+  sila: { name: 'Siła', short: 'Siła', tape: 'S', c: '--p5', pts: 12 },
   rozc: { name: 'Rozciąganie', short: 'Rozc.', tape: 'R', c: '--p1', pts: 6 }
 };
 const TRACK_IDS = Object.keys(TRACKS);

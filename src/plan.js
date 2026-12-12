@@ -155,7 +155,7 @@ function defaults(today) {
     snooze: null, breakAck: null, gates: {}, log: {}, morning: {}, events: [], weight: {}, weightGoal: null, weightGoalAt: 0,
     blocks: {}, week: null, weekAt: 0, days: {}, blog: {}, projects: {}, climbBase: '6a', runBase: 0, levelsAt: 0,
     cycle: { start: addDays(d, -((dow(d) + 6) % 7)), build: 3, recover: 1 }, cycleAt: 0, props: {}, rehabDone: null, rehabDoneAt: 0,
-    calf: { side: null, start: null, run: null, end: null, step: 0, since: 0, t0: 0, checks: [], am: {}, at: 0 }, updated: 0
+    calf: { side: null, start: null, run: null, end: null, step: 0, since: 0, t0: 0, checks: [], am: {}, at: 0 }, rdays: {}, updated: 0
   };
 }
 // Dzień z sesją barku. Sesje łydki (docs/calf.md) leżą w tym samym dzienniku, ale nie przesuwają faz, przerw ani porannej oceny barku.
@@ -186,41 +186,159 @@ function breakInfo(st, today) {
 function trimSets(s) {
   return Object.assign({}, s, { blocks: s.blocks.map(b => (b.kind === 'reps' && b.sets > 1 ? Object.assign({}, b, { sets: b.sets - 1 }) : b)) });
 }
+// ---------- sesje dnia: plan fazy i zmiany dnia (docs/rehab.md → Changes per day) ----------
+// Id sesji rehabilitacji w dzienniku. Główne (siła, drabinka) nie powinny wypadać dwa dni z rzędu.
+const RIDS = ['rano', 'wieczor', 'sila', 'drabinka', 'lekki', CALF_ID];
+const MAIN = { sila: 1, drabinka: 1 };
+// Sesje barku, które istnieją w fazie (w kolejności planu).
+function phaseIds(ph) { return ph === 1 ? ['rano', 'wieczor'] : ph === 4 ? ['drabinka', 'lekki'] : ['sila', 'lekki']; }
+// Nazwa sesji w planerze, w menu „Dodaj” i w komunikatach.
+function rname(id, ph) {
+  return { rano: 'Bark: rano', wieczor: 'Bark: po pracy', lekki: 'Bark: lekki dzień', drabinka: 'Bark: drabinka', lydka: 'Łydka' }[id] || (ph === 5 ? 'Bark: profilaktyka' : 'Bark: siła');
+}
+// Plan bez zmian: faza i dzień tygodnia. Po końcu rehabilitacji lekkich dni już nie ma w planie.
+function autoIds(st, ref) {
+  const ph = st.phase, wd = dow(ref);
+  let ids;
+  if (ph === 1) ids = ['rano', 'wieczor'];
+  else if (ph === 2 || ph === 3) ids = [[1, 3, 5].indexOf(wd) >= 0 ? 'sila' : 'lekki'];
+  else if (ph === 4) ids = [[1, 4].indexOf(wd) >= 0 ? 'drabinka' : 'lekki'];
+  else ids = [[1, 4].indexOf(wd) >= 0 ? 'sila' : 'lekki'];
+  return st.rehabDone ? ids.filter(s => s !== 'lekki') : ids;
+}
+// Zmiana dnia: rdays[d] = { b: [{ s, skip? }], ph, c: 'on' | 'skip' | 'off', at }. b zastępuje sesje barku z planu, ale tylko
+// w fazie ph (nowa faza = znów plan); c to łydka (brak pola: jak w planie). Bark i łydka zmieniają się osobno.
+const rdayOf = (st, d) => { const o = st.rdays && Object.prototype.hasOwnProperty.call(st.rdays, d) ? st.rdays[d] : null; return o && !o.del ? o : null; };
+const calfT0 = st => (st.calf && st.calf.t0) || 0;
+function barkBase(st, d) {
+  const practice = diff(st.start, d) < 0;
+  const o = practice ? null : rdayOf(st, d);
+  if (o && Array.isArray(o.b) && o.ph === st.phase) { const ok = phaseIds(st.phase); return o.b.filter(x => ok.indexOf(x.s) >= 0).map(x => ({ s: x.s, skip: !!x.skip })); }
+  return autoIds(st, practice ? st.start : d).map(s => ({ s, skip: false }));
+}
+// Łydka: zmiana dnia sprzed startu rehabilitacji łydki się nie liczy. Dzień po dodanej łydce jest wolny, jak dzień po zrobionej.
+function calfBase(st, d) {
+  const C = G.CALF;
+  if (!C || !C.mode(st, d)) return null;
+  const o = rdayOf(st, d), t0 = calfT0(st);
+  if (o && o.c && (o.at || 0) >= t0) return o.c === 'off' ? null : { s: CALF_ID, skip: o.c === 'skip' };
+  if (!C.session(st, d)) return null;
+  const y = rdayOf(st, addDays(d, -1));
+  if (y && y.c === 'on' && (y.at || 0) >= t0 && !isDone(st, d, CALF_ID)) return null;
+  return { s: CALF_ID, skip: false };
+}
+// Sesje dnia przed oceną poranka: [{ s, skip }], najpierw bark, potem łydka.
+function rehabItems(st, d) { const c = calfBase(st, d); return barkBase(st, d).concat(c ? [c] : []); }
+function buildSession(st, id, date, x) {
+  if (id === 'rano' || id === 'wieczor') return sP1(x.dd, id === 'wieczor', x.easy, x.kg);
+  if (id === 'lekki') return sLight();
+  if (id === 'drabinka') return sP4(st.rung);
+  if (id === 'sila') return x.ph <= 2 ? sP2(x.kg) : x.ph <= 4 ? sP3(x.kg) : sP5();
+  return id === CALF_ID && G.CALF ? G.CALF.session(st, date, true) : null;
+}
+// sessions: do zrobienia (bez pominiętych); all: wszystkie w kolejności, pominięte z skip: true.
 function dayPlan(date, st) {
   const practice = diff(st.start, date) < 0;
   const ref = practice ? st.start : date;
   const ph = st.phase, wd = dow(ref);
   const di = practice ? 0 : phaseDay(st, ref);
   const m = practice ? null : st.morning[date];
-  const kg = bodyKg(st, date);
-  let sessions, notes = [], advice = null;
-  if (ph === 1) {
-    const easy = m === 'yellow';
-    const dd = easy ? Math.max(0, di - 1) : di;
-    sessions = [sP1(dd, false, easy, kg), sP1(dd, true, easy, kg)];
-    if (wd === 6) notes.push(NOTES.climb1);
-  } else if (ph === 2 || ph === 3) {
-    sessions = [[1, 3, 5].indexOf(wd) >= 0 ? (ph === 2 ? sP2(kg) : sP3(kg)) : sLight()];
-    if (wd === 2) notes.push(NOTES.swim);
-    if (wd === 6) notes.push(NOTES.climb);
-  } else if (ph === 4) {
-    sessions = [[1, 4].indexOf(wd) >= 0 ? sP4(st.rung) : sLight()];
-    if (wd === 2) notes.push(NOTES.swim4);
-    if (wd === 6) notes.push(NOTES.climb4);
-  } else { sessions = [[1, 4].indexOf(wd) >= 0 ? sP5() : sLight()]; }
+  const easy = ph === 1 && m === 'yellow';
+  const x = { ph, dd: easy ? Math.max(0, di - 1) : di, easy, kg: bodyKg(st, date) };
+  let items = rehabItems(st, date), notes = [], advice = null;
+  if (ph === 1) { if (wd === 6) notes.push(NOTES.climb1); }
+  else if (ph === 2 || ph === 3) { if (wd === 2) notes.push(NOTES.swim); if (wd === 6) notes.push(NOTES.climb); }
+  else if (ph === 4) { if (wd === 2) notes.push(NOTES.swim4); if (wd === 6) notes.push(NOTES.climb4); }
   if (m === 'red') {
-    const l = sLight(); l.label = 'Dziś lżej'; l.title = 'Tylko lekka sesja';
-    sessions = [l];
+    // czerwony poranek: zamiast sesji barku tylko lekka, także po zmianach dnia
+    const bark = items.filter(i => i.s !== CALF_ID);
+    items = (bark.length ? [{ s: 'lekki', skip: bark.every(i => i.skip), red: true }] : []).concat(items.filter(i => i.s === CALF_ID));
     notes = [];
     advice = { level: 'bad', text: 'Czerwony poranek: dziś tylko lekka sesja, bez wspinania. Jeśli nie mija przez 2–3 dni, idź do fizjoterapeuty.' };
   } else if (m === 'yellow') {
-    if (ph === 1) advice = { level: 'warn', text: 'Żółty poranek: dziś czasy z wczoraj i lżej, ok. 30% siły.' };
-    else { sessions = sessions.map(trimSets); advice = { level: 'warn', text: 'Żółty poranek: dziś te same ciężary co ostatnio i o jedną serię mniej w każdym ćwiczeniu.' }; }
+    advice = ph === 1 ? { level: 'warn', text: 'Żółty poranek: dziś czasy z wczoraj i lżej, ok. 30% siły.' }
+      : { level: 'warn', text: 'Żółty poranek: dziś te same ciężary co ostatnio i o jedną serię mniej w każdym ćwiczeniu.' };
   }
-  // łydka: osobna sesja zaraz po sesji barku (własne dni, poziomy i ocena bólu)
-  const calf = G.CALF ? G.CALF.session(st, date) : null;
-  if (calf) sessions = sessions.concat([calf]);
-  return { date: ref, today: date, practice, phase: ph, day: di, sessions, notes, advice };
+  // zrobione tego dnia zostają na liście, nawet gdy plan dnia potem się zmienił
+  if (!practice) Object.keys(st.log[date] || {}).forEach(s => {
+    if (RIDS.indexOf(s) < 0 || !isDone(st, date, s) || items.some(i => i.s === s)) return;
+    items.splice(s === CALF_ID ? items.length : items.filter(i => i.s !== CALF_ID).length, 0, { s, skip: false });
+  });
+  const all = [];
+  items.forEach(i => {
+    let s = buildSession(st, i.s, date, x);
+    if (!s) return;
+    if (i.red) { s.label = 'Dziś lżej'; s.title = 'Tylko lekka sesja'; }
+    else if (m === 'yellow' && ph > 1 && i.s !== CALF_ID) s = trimSets(s);
+    if (i.skip && !isDone(st, date, i.s)) s.skip = true;
+    all.push(s);
+  });
+  return { date: ref, today: date, practice, phase: ph, day: di, sessions: all.filter(s => !s.skip), all, notes, advice };
+}
+
+// ---------- zmiany dnia w rehabilitacji: pomiń, usuń, dodaj, przenieś ----------
+function setRday(st, d, patch, now) {
+  const o = rdayOf(st, d) || {}, out = { at: now || Date.now() };
+  const b = patch.b !== undefined ? patch.b : Array.isArray(o.b) && o.ph === st.phase ? o.b : null;
+  if (b) { out.b = b.map(i => (i.skip ? { s: i.s, skip: true } : { s: i.s })); out.ph = st.phase; }
+  const c = patch.c !== undefined ? patch.c : o.c && (o.at || 0) >= calfT0(st) ? o.c : null;
+  if (c) out.c = c;
+  st.rdays = st.rdays || {};
+  st.rdays[d] = out;
+}
+// Tylko prawdziwa data i znana sesja (wartości przychodzą z atrybutów przycisków).
+const rOk = (d, id) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && RIDS.indexOf(id) >= 0;
+// W czerwony poranek na liście jest jedna lekka sesja barku: pominięcie albo usunięcie dotyczy całego barku tego dnia.
+function rSkip(st, d, id, v, now) {
+  if (!rOk(d, id)) return;
+  if (id === CALF_ID) return setRday(st, d, { c: v ? 'skip' : 'on' }, now);
+  const red = st.morning[d] === 'red';
+  setRday(st, d, { b: barkBase(st, d).map(i => (red || i.s === id ? { s: i.s, skip: !!v } : i)) }, now);
+}
+function rRemove(st, d, id, now) {
+  if (!rOk(d, id)) return;
+  if (id === CALF_ID) return setRday(st, d, { c: 'off' }, now);
+  setRday(st, d, { b: st.morning[d] === 'red' ? [] : barkBase(st, d).filter(i => i.s !== id) }, now);
+}
+function rAdd(st, d, id, now) {
+  if (!rOk(d, id)) return;
+  if (id === CALF_ID) return setRday(st, d, { c: 'on' }, now);
+  const b = barkBase(st, d), i = b.find(x => x.s === id), order = phaseIds(st.phase);
+  if (i) i.skip = false; else b.push({ s: id, skip: false });
+  b.sort((p, q) => order.indexOf(p.s) - order.indexOf(q.s));
+  setRday(st, d, { b }, now);
+}
+function rMove(st, from, id, to, now) {
+  if (from === to || !rOk(from, id) || !rOk(to, id)) return false;
+  rRemove(st, from, id, now);
+  rAdd(st, to, id, now);
+  return true;
+}
+// Do dodania danego dnia: sesje barku tej fazy, których jeszcze nie ma (pominięta wraca), i łydka w czasie jej rehabilitacji.
+function rehabAddable(st, d) {
+  const l = st.log[d] || {};
+  const have = rehabItems(st, d).filter(i => !i.skip).map(i => i.s).concat(Object.keys(l).filter(s => l[s] && l[s].done));
+  const out = diff(st.start, d) < 0 ? [] : phaseIds(st.phase).filter(s => have.indexOf(s) < 0);
+  if (G.CALF && G.CALF.mode(st, d) && have.indexOf(CALF_ID) < 0) out.push(CALF_ID);
+  return out;
+}
+// Ostrzeżenia po zmianach dnia (nic się nie przesuwa samo): siła barku albo łydka dwa dni z rzędu.
+// Tylko pary, w których drugi dzień to today albo później; przeszłe dni liczą się z dziennika, przyszłe z planu.
+function rehabNotes(st, from, days, today) {
+  const has = (d, kind) => {
+    const f = kind === 'bark' ? s => !!MAIN[s] : s => s === CALF_ID, l = st.log[d] || {};
+    if (Object.keys(l).some(s => f(s) && l[s] && l[s].done)) return true;
+    if (d < today || diff(st.start, d) < 0 || (kind === 'bark' && st.morning[d] === 'red')) return false;
+    return rehabItems(st, d).some(i => !i.skip && f(i.s));
+  };
+  const out = [];
+  for (let i = 0; i < days; i++) {
+    const d = addDays(from, i), p = addDays(d, -1), pair = ' (' + DSHORT[dow(p)] + ' i ' + DSHORT[dow(d)] + ').';
+    if (d < today) continue;
+    if (has(d, 'bark') && has(p, 'bark')) out.push({ kind: 'bark', d, prev: p, text: 'Siła barku dwa dni z rzędu' + pair + ' Plan daje dzień przerwy między treningami siły.' });
+    if (has(d, 'lydka') && has(p, 'lydka')) out.push({ kind: 'lydka', d, prev: p, text: 'Łydka dwa dni z rzędu' + pair + ' Plan daje łydce dzień przerwy.' });
+  }
+  return out;
 }
 
 // ---------- zmiany planu ----------
@@ -246,7 +364,8 @@ function actRestart(st, date, wipe, now) {
     const keep = { weight: st.weight || {}, weightGoal: st.weightGoal == null ? null : st.weightGoal, weightGoalAt: st.weightGoalAt || 0,
       blocks: st.blocks || {}, week: st.week || null, weekAt: st.weekAt || 0, days: st.days || {}, blog: st.blog || {}, projects: st.projects || {},
       climbBase: st.climbBase || '6a', runBase: st.runBase || 0, levelsAt: st.levelsAt || 0,
-      cycle: st.cycle || null, cycleAt: st.cycleAt || 0, props: st.props || {}, rehabDone: st.rehabDone || null, rehabDoneAt: st.rehabDoneAt || 0 };
+      cycle: st.cycle || null, cycleAt: st.cycleAt || 0, props: st.props || {}, rehabDone: st.rehabDone || null, rehabDoneAt: st.rehabDoneAt || 0,
+      rdays: st.rdays || {} };
     if (st.calf) keep.calf = st.calf;
     const fresh = defaults(date);
     Object.keys(st).forEach(k => { delete st[k]; });
@@ -613,6 +732,7 @@ const API = {
   START, PHASES, GATES, NAMES, GRADES, BADGES, SPTS, STREAK, PHASE_PTS, RUNG_PTS, PAIN_PTS, MORNING_PTS, COMEBACK_PTS,
   ymd, parse, addDays, diff, dow, monday, longDate, shortDate, DAYS, DSHORT, MONTHS, defaults, hasLog, isDone, doneDays, phaseDay, lastTraining, breakInfo,
   dayPlan, steps, seconds, repSec, dose, singleSession, feet, gatesOf, bodyKg, entryPoints, gradeOf, gradeBand, progress,
+  RIDS, phaseIds, rname, rehabItems, rehabAddable, rehabNotes, rSkip, rRemove, rAdd, rMove,
   CLIMB_STEP, RUN_LEVELS, RUN_STEP, ladder, climbLevel, runLevel,
   weightEntries, weightTrend, weightStats, weightWindow, weightOn, weightGapDay, setWeight, delWeight, setGoal, parseKg,
   addEvent, actAdvance, actBack, actRestart, actSetStage

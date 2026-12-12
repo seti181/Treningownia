@@ -14,16 +14,16 @@ One app that:
 
 Targets: a **1:20 half marathon** (3:47 min/km) by late 2028 and **7c** in climbing by May 2027. Running and climbing are separate tracks in one week: about 3 runs and 3 climbs a week, Sunday always a climb, 6–7 training days with easier periods. The shoulder rehab is still on and keeps its rules (CLAUDE.md): no pull-ups or pulling blocks; straight-arm hangboard hangs are allowed. The calf rehab is on too: marches instead of runs until its running checks pass (docs/calf.md).
 
-## Where things stand (3 December 2026)
+## Where things stand (12 December 2026)
 
 Live at https://seti181.github.io/Treningownia/ (public repository github.com/seti181/Treningownia). Every push to `main` runs the tests and publishes only if they pass.
 
-**Now:** the owner uses the app from 25 November 2026; the first check (30 November) was all OK. The calf rehab went live on 3 December; while it is on, runs are marches, so the 5 km test and everything after it wait.
+**Now:** the owner uses the app from 25 November 2026; the first check (30 November) was all OK. The calf rehab went live on 3 December and goes well (12 December, level unchanged); while it is on, runs are marches, so the 5 km test and everything after it wait.
 
 | Area | State | Docs |
 |---|---|---|
-| App shell: Treningownia, tabs Dziś / Tydzień / Dziennik / Postęp / Więcej, installable and offline (PWA), backup file | done | architecture.md |
-| Shoulder rehab: 5 phases, timed player with voice, morning check, pain rules, gates, breaks and restarts, scale readings worked out from the logged weight, 33 animated exercises; "Koniec rehabilitacji" switch (off until the owner flips it) | done | rehab.md |
+| App shell: Treningownia, tabs Dziś / Tydzień / Dziennik / Postęp / Więcej in a bottom bar, installable and offline (PWA), backup file; the "Sportowy" look (Archivo, volt accent, dark player) | done | architecture.md |
+| Shoulder rehab: 5 phases, timed player with voice, morning check, pain rules, gates, breaks and restarts, scale readings worked out from the logged weight, 33 animated exercises; sessions moved, skipped, removed or added per day (warnings for strength or the calf two days in a row); "Koniec rehabilitacji" switch (off until the owner flips it) | done | rehab.md |
 | Calf rehab: seven levels right after the shoulder session (Tue, Thu, Sat), proposals up and down, marches instead of runs, running checks, walk-jogs back to running, 12 animated exercises | done | calf.md |
 | Body weight: daily entry, 7-day average, chart, goal, pace per week, goal date, "losing too fast" note | done | weight.md |
 | Training blocks: library, default week (easy runs only until the 5 km test), planner (move, skip, add, other weeks), log form, block editor | done | blocks.md |
@@ -51,7 +51,7 @@ Items 1 to 4 are built and live (see the decision log). Item 5 was the "later an
 
 ## Next (to agree with the owner)
 
-1. **Keep using it** (first check on 30 November 2026: all OK; next one after the first week of the calf rehab), then tune when something comes up: points per block, challenge targets, proposal steps, and the calf rehab doses (docs/calf.md says which numbers are ours). Real phones may show things tests can't (voice, vibration, wake lock, installing).
+1. **Keep using it** (first check on 30 November 2026: all OK; 12 December 2026: the calf rehab goes well, its level stays), then tune when something comes up: points per block, challenge targets, proposal steps, and the calf rehab doses (docs/calf.md says which numbers are ours). Real phones may show things tests can't (voice, vibration, wake lock, installing).
 2. **The 5 km test** (planned for mid-December 2026, now after the calf rehab): the app proposes it after 6 logged runs, but not while the calf rehab is on. After it, strides and then tempo come as proposals (built 25 November 2026, docs/blocks.md); check the first steps with the owner once they appear.
 3. **Race plan for the half marathon** (possibly Porto, September 2027): phases counted back from race day (base, build, peak, taper), weekly long-run and volume targets, race-pace sessions.
 
@@ -96,3 +96,6 @@ Items 1 to 4 are built and live (see the decision log). Item 5 was the "later an
 - 2026-11-30: first check after five days of use: all OK, nothing to tune yet.
 - 2026-12-03: calf rehab built and live, with the owner's go: levels from the text the owner pasted, right after the shoulder session on Tuesday, Thursday and Saturday; runs become marches until the running checks pass, then walk-jogs; the 5 km test, run proposals, HIIT and calf stretches wait; climbing, fingers and strength unchanged. Marches are their own track (10 points, no running records). Which leg is picked in the app, so it stays out of the public code. Fixed on the way: "Wyczyść też historię" also deleted the climbing projects.
 - 2026-12-03: scale readings in the shoulder rehab follow the logged weight, with the owner's go: the load on the arms stays as planned, the reading is the body weight minus that load; the gates of phases 1 and 2 follow, the phase 3 gate stays "under 10 kg". Dumbbell loads unchanged. The rehab plan document needs no edit: its readings are labelled with the weight they are for.
+- 2026-12-12: new look, picked by the owner from three proposals on a design canvas: "Sportowy" (Archivo wide headings, volt accent, flat cards, segmented bars, a bottom tab bar, the player always dark; new app icon in the same colours). Same screens, words and class names.
+- 2026-12-12: rehab sessions can be changed per day, at the owner's request ("they are fixed"): on Tydzień and Dziś each shoulder or calf session can be moved, skipped, removed or added, for that date only, like the blocks. The owner chose warnings over rules: strength or the calf two days in a row shows a line, nothing moves by itself. Doses, the red-morning rule and the pain rules stay.
+- 2026-12-12: check on the calf rehab: it goes well; the level stays as it is, nothing to tune.

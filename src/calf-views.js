@@ -6,7 +6,7 @@ const PL = G.PLAN, C = G.CALF, V = G.VIEWS;
 const { esc, ICON } = V;
 const LV = C.LEVELS.length;
 const legName = c => (c.side === 'l' ? 'lewa' : 'prawa');
-const levelTape = lv => `<span class="tape" style="--c:var(--p2)"><span>Ł${lv}</span></span>`;
+const levelTape = lv => `<span class="tape" style="--c:var(--calf)"><span>Ł${lv}</span></span>`;
 const legButtons = act => `<button type="button" class="chip-btn primary" data-act="${act}" data-v="r">Prawa</button><button type="button" class="chip-btn primary" data-act="${act}" data-v="l">Lewa</button>`;
 
 // ---------- Dziś ----------

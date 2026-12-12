@@ -165,4 +165,25 @@ let err = '';
   catch (e) { err = d + ' ' + e.stack.split('\n').slice(0, 3).join(' '); }
 }));
 check('every screen renders in every phase', !err, err);
+
+// zmiany dnia: łydka przeniesiona, dodana, pominięta, usunięta (bark tego dnia zostaje według planu)
+const cids = (x, d) => PL.dayPlan(d, x).sessions.map(s => s.id).join();
+const sm = fresh(), W7 = '2026-12-07';
+PL.rMove(sm, '2026-12-05', 'lydka', '2026-12-06', T0 + 1);
+check('calf moved from Saturday to Sunday', cids(sm, '2026-12-05') === 'rano,wieczor' && cids(sm, '2026-12-06') === 'rano,wieczor,lydka');
+check('a calf change leaves the shoulder sessions to the plan', !sm.rdays['2026-12-05'].b && !sm.rdays['2026-12-06'].b);
+PL.rMove(sm, '2026-12-08', 'lydka', '2026-12-09', T0 + 2);
+check('calf moved from Tuesday to Wednesday: Thursday after it is free', cids(sm, '2026-12-08') === 'rano,wieczor' && cids(sm, '2026-12-09') === 'rano,wieczor,lydka' && cids(sm, '2026-12-10') === 'rano,wieczor');
+check('no warning: the day after a moved calf session stays free', !PL.rehabNotes(sm, W7, 7, W7).some(n => n.kind === 'lydka'));
+PL.rAdd(sm, '2026-12-10', 'lydka', T0 + 3);
+const cn = PL.rehabNotes(sm, W7, 7, W7);
+check('warning: calf two days in a row (Wed and Thu)', cn.length === 1 && cn[0].kind === 'lydka' && cn[0].d === '2026-12-10' && /\(Śr i Cz\)/.test(cn[0].text), JSON.stringify(cn));
+PL.rSkip(sm, '2026-12-12', 'lydka', true, T0 + 4);
+check('a skipped calf session still counts in the week (challenge target)', !cids(sm, '2026-12-12').includes('lydka') && C.weekDays(sm, W7) === 3, String(C.weekDays(sm, W7)));
+PL.rRemove(sm, '2026-12-12', 'lydka', T0 + 5);
+check('a removed one does not', C.weekDays(sm, W7) === 2 && BL.challenges(sm, W7).find(c => c.id === 'lydka').target === 2);
+const pre = PL.defaults('2026-11-01');
+PL.rRemove(pre, '2026-12-08', 'lydka', T0 - 1000); C.actStart(pre, 'l', THU, T0);
+check('a calf change made before the calf rehab started does not count', cids(pre, '2026-12-08') === 'rano,wieczor,lydka');
+check('add list: the calf only while its rehab is on', PL.rehabAddable(off, '2026-12-08').indexOf('lydka') < 0 && PL.rehabAddable(sm, '2026-12-08').indexOf('lydka') >= 0);
 finish([]);

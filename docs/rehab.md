@@ -17,7 +17,7 @@ Nominal lengths in **training days**: F1 7, F2 21, F3 21, F4 21, then F5 (mainte
 - **Gates.** The owner moves up a phase through the gate checklist (`GATES`, in the Postęp tab) or by hand on the Rehabilitacja barku page (Więcej). When the training day reaches the phase length, an alert appears; "Zostaję jeszcze tydzień" snoozes it for 7 days, and "Wróć" goes back a phase and restarts its day count. The gates are self-reported checkboxes.
 - **Plan actions** mutate the state, then `commit()`:
   - `actAdvance` (through the gates; logs a `phase` event with `via: 'gate'`) and `actBack`.
-  - `actRestart(state, date, wipe, now)`: phase 1 from `date`. With `wipe` it clears the shoulder history and its points and sets a new `epoch`, but keeps the weight entries and goal, the training blocks and their log, the climbing projects and the calf rehab.
+  - `actRestart(state, date, wipe, now)`: phase 1 from `date`. With `wipe` it clears the shoulder history and its points and sets a new `epoch`, but keeps the weight entries and goal, the training blocks and their log, the climbing projects, the calf rehab and the rehab day changes (`rdays`).
   - `actSetStage(state, phase, day, today, rung)`: set by hand; earns no points.
 - **Practice mode.** Before `start` the app shows day-1 sessions and logs nothing.
 
@@ -31,7 +31,19 @@ Nominal lengths in **training days**: F1 7, F2 21, F3 21, F4 21, then F5 (mainte
 | F4 | ladder session `drabinka` on Mon/Thu, `lekki` otherwise | about 36 min |
 | F5 | maintenance on Mon/Thu, `lekki` otherwise | about 19 min |
 
-tests/test-plan.js checks this table; update both together.
+tests/test-plan.js checks this table; update both together. After "Koniec rehabilitacji" the plan has only the maintenance sessions, no light days.
+
+## Changes per day (owner, 12 December 2026)
+
+The table above is the default week. Any day can be changed by hand, like the blocks (docs/blocks.md):
+
+- **Tydzień:** each rehab session has its own row with a "⋯" menu: Zacznij (today only), Przenieś (another day of that week, or a week later), Pomiń or Przywróć, Usuń z dnia. "Dodaj" on every day offers the current phase's sessions the day doesn't have, and the calf while its rehab is on.
+- **Dziś:** every card has Zacznij, Przenieś (opens Tydzień with the day list) and Pomiń; a skipped card stays with "Przywróć". "Zmień dni" next to the heading opens Tydzień.
+- A change applies to that date only: `PLAN.rSkip`, `rRemove`, `rAdd`, `rMove`; `rehabAddable(st, day)` lists what a day can get. They ignore anything but a real date and a known session id.
+- **Stored** per day in `rdays`: `{ 'YYYY-MM-DD': { b?: [ { s, skip? } ], ph?: 1..5, c?: 'on' | 'skip' | 'off', at } | { del, at } }`. The shoulder part `b` counts only while `ph` is the current phase, so after a phase change that day follows the plan again. The calf part `c` counts only if it was made after the calf rehab started (`at >= calf.t0`). Shoulder and calf are stored apart, so changing one never freezes the other. Merge: per day, the later `at` wins, in both branches of `merge()` (a history wipe elsewhere keeps them); "Zacznij od nowa" keeps them too.
+- **Doses don't change:** a moved or added session gets the dose of that day and phase. A red morning still turns the shoulder part of the day into one light session ("Dziś lżej"); skipping or removing it skips the shoulder that day. A yellow morning trims added sessions too. A session done that day stays listed even if the plan changes.
+- **Warnings only, nothing moves:** strength (`sila`, `drabinka`) or the calf on two days in a row shows a line on Tydzień and on that day's card ("Siła barku dwa dni z rzędu (Wt i Śr). Plan daje dzień przerwy między treningami siły."), `PLAN.rehabNotes(st, from, days, today)`. Only pairs whose second day is today or later count; past days come from the log.
+- `dayPlan()` returns `sessions` (still to do) and `all` (in order; skipped ones carry `skip: true`).
 
 ## F1 dose by training day
 

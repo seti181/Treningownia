@@ -34,7 +34,7 @@ core, plan, calf, blocks, store, views, blocks-views, calf-views, config and syn
 
 ## Navigation
 
-- Tab bar (`TABS`): Dziś, Tydzień, Dziennik, Postęp, Więcej. Five tabs fill a 320px screen; anything new goes under Więcej or into an existing tab.
+- Tab bar (`TABS`), fixed at the bottom of the screen: Dziś, Tydzień, Dziennik, Postęp, Więcej. Five tabs fill a 320px screen; anything new goes under Więcej or into an existing tab.
 - Pages under Więcej (`SUB`): `bloki`, `blok` (editor), `projekty`, `waga`, `atlas`, `plan` (Rehabilitacja barku), `lydka` (Rehabilitacja łydki), `ustawienia`. While one is open, the Więcej tab stays selected, and the page has a back button. `wpis` (the block log form) belongs to the page it was opened from (`topOf()`), and its back button returns there.
 - Every page is a `<section id="tab-<name>" role="tabpanel">`; rendered ones have a `<div id="<name>-in">`. The Atlas is static markup from the build; only the scale readings on three cards are filled in from the logged weight (`paintFeet`). A new page needs all of: `panel()` in build.js, `panels` (top of trainer.js), `stale`, `SUB` and a line in `renderPanel()`; without `panels` it silently stays empty.
 - A `#hash` opens any page (`#waga`, `#ustawienia`); `#faza-2`, `#rozgrzewka` or `#ruchy-core` (and the other `ruchy-` categories) opens the Atlas at that section.
@@ -64,6 +64,7 @@ core, plan, calf, blocks, store, views, blocks-views, calf-views, config and syn
   cycle: null | { start: Monday, build: 1..8, recover: 0..3 }, cycleAt: ms | 0, props: { id: { s: 'ok' | 'no', d, at, text } },
   rehabDone: null | 'YYYY-MM-DD', rehabDoneAt: ms | 0,
   calf: { side, start, run, end, step, since, t0, checks, am, at },   // docs/calf.md; its sessions are in log[day].lydka
+  rdays: { 'YYYY-MM-DD': { b?: [ { s, skip? } ], ph?: 1..5, c?: 'on' | 'skip' | 'off', at } | { del, at } },   // rehab day changes, docs/rehab.md
   updated: ms }
 ```
 
@@ -83,6 +84,7 @@ core, plan, calf, blocks, store, views, blocks-views, calf-views, config and syn
   - Weight is merged in both cases: for each day the later `at` wins, deletion markers included, and the goal follows the later `weightGoalAt`.
   - Blocks, days and the block log are merged in both cases too (per item, later `at` wins); the week pattern follows the later `weekAt`.
   - Calf rehab is merged in both cases: settings by the later `at`, morning answers and calf sessions from both sides.
+  - Rehab day changes (`rdays`) are merged in both cases, per day by the later `at`.
 - Compare states with `canon()` (sorted-key JSON), never with plain `JSON.stringify`.
 - Backup: Więcej → Ustawienia → Kopia zapasowa. "Zapisz kopię" downloads `treningownia-kopia-YYYY-MM-DD.json` = `{ app: 'treningownia', format: 1, exported, state }`; "Wyślij kopię" uses the share sheet where the phone supports sharing files. "Wczytaj kopię" reads a file (through `sanitize()`), shows a summary and, after a confirmation, merges it with `merge()`. The merge applies the file's deletion markers and a newer history wipe (`epoch`), so an import can remove things; `STORE.lossOf(local, merged)` counts them first and the confirmation warns ("Uwaga: wczytanie usunie z tego telefonu N pozycji … Wczytuj tylko własne kopie"). Your own backups normally remove nothing.
 - Size: everything lives in one document (Firestore allows 1 MiB). Years of daily entries stay far below that; keep bulky data (GPS tracks, photos) out of the state.
@@ -91,7 +93,7 @@ core, plan, calf, blocks, store, views, blocks-views, calf-views, config and syn
 
 - **CSP**: build.js puts a Content-Security-Policy `<meta>` in the page (GitHub Pages can't send headers). Scripts run only if their sha256 is in the list, which the build computes from the inline scripts, plus the font link's `onload` (`'unsafe-hashes'`). Data can go only to the page's own origin and the three Firebase endpoints (`connect-src`); styles from the page and Google Fonts. No inline `on…=` handlers, `eval` or new external hosts without adding them to `CSP` in build.js; a violation shows as a console error, which fails the Playwright tests. tests/test-pwa.js checks that an injected script and a request to another host are blocked.
 - **Untrusted text**: everything from localStorage, the cloud or a backup file goes through `STORE.sanitize()` (known keys, checked values, length limits); every value in HTML goes through `esc()` (escapes `& < > " '`). Keep both rules for new fields.
-- **Object.prototype names**: `sanitize()` never lets `constructor`, `toString`, `__proto__` or any other `Object.prototype` name in as an id or key (`idRe` wraps the BID/KID/SID patterns; tracks and zones are checked as own keys), and `getBlock`, `getProject`, `entryOf` and `exOf` look up own keys only. Before this, a crafted backup file could make points read "NaNfunction Object()…" and crash Dziś and Tydzień on every start. tests/test-blocks-logic.js imports such a file.
+- **Object.prototype names**: `sanitize()` never lets `constructor`, `toString`, `__proto__` or any other `Object.prototype` name in as an id or key (`idRe` wraps the BID/KID/SID patterns; tracks and zones are checked as own keys), and `getBlock`, `getProject`, `entryOf` and `exOf` look up own keys only. `rdays` keys must be dates, and the rehab day actions (`rSkip`, `rRemove`, `rAdd`, `rMove`) accept only a real date and a known session id. Before this, a crafted backup file could make points read "NaNfunction Object()…" and crash Dziś and Tydzień on every start. tests/test-blocks-logic.js imports such a file.
 - **Selectors from data**: `renderPanel()` restores focus with a selector built from `data-*` values, which can hold user text (a proposal id carries the reps text). Values go through `CSS.escape` (`cssEsc`), and `querySelector` is wrapped in try/catch, here and in `focusIn()`. tests/test-blocks.js (12) accepts a proposal whose id has a quote.
 - **Shared origin**: every GitHub Pages site of the account runs on `<user>.github.io` and can read this app's localStorage (state and the sync refresh token). Don't host third-party code on that account's Pages.
 - **CI**: only the deploy job may publish (`pages: write`, `id-token: write`); the test job, which installs npm packages, can only read. Actions are pinned to commit SHAs (the tag is in a comment); to update one, resolve the new tag with `git ls-remote https://github.com/<action>.git refs/tags/<tag>`.
@@ -104,19 +106,20 @@ core, plan, calf, blocks, store, views, blocks-views, calf-views, config and syn
 - The manifest and icons: from the cache. Google Fonts: cached on first use in `treningownia-fonty`, kept across versions.
 - The cache name carries the build hash; `activate` deletes old versions. Firebase requests are never cached.
 
-## Design system
+## Design system ("Sportowy", chosen by the owner on 12 December 2026)
 
-- Fonts: Barlow Condensed (display), Barlow (body), IBM Plex Mono (numbers and timers), with system fallbacks when Google Fonts can't load.
-- Colour tokens on `:root` in page.css, with a dark set under `prefers-color-scheme: dark` and `data-theme`:
-  - `--bg --surface --surface-2 --stage --ink --muted --line --ring --elev --radius`
-  - `--accent`: the red of the left arm.
-  - `--p0` … `--p4`: phase colours.
-  - `--ok --warn --bad --info`: traffic lights, only for good/bad states.
-  - `--wt --wt-dot`: the weight chart's line and dots.
-- The app icon: the ring logo (left ring in the accent red) on the ink colour; light and dark `theme-color` follow `--bg`.
-- Motif: skewed climbing-tape labels (`.tape`) for phases and the player state; grade tags (`.gtag`) coloured by grade band (4 green, 5 blue, 6 amber, 7 red, 8 purple).
-- Cards: 16px radius, soft shadow in light mode. Sticky segmented tab bar; the Atlas adds its own sticky chip bar. Menu rows (`.menu-i`) for the Więcej page; `.back-btn` on sub pages.
-- Layout: mobile first, 16px side margins, no horizontal scroll down to 320px; breakpoints at 640, 560 and 380px. The player's controls sit in a fixed bottom bar; on a wide landscape screen the player uses two columns.
+- Font: Archivo from Google Fonts (variable: width 75–125%, weight 400–900), with system fallbacks when it can't load. Headings, big numbers and badges use it wide (`font-stretch: 125%`, weight 900, uppercase); body text at normal width. `--display`, `--body` and `--mono` all point to it.
+- Colour tokens on `:root` in page.css, with a dark set under `prefers-color-scheme: dark` and `data-theme`. The player is always dark: `.player` carries the dark set.
+  - `--bg --surface --surface-2 --stage --ink --muted --line --outline --radius`
+  - `--volt` (#D7FF3F) and `--on-volt`: the accent fill (main buttons, the active tab's pill, the player's timer and state tag, earned badges). `--accent` is the accent for text: dark olive in light mode, volt in dark.
+  - `--hi`, `--hi-far`: the red of the left (injured) arm in the animations and the hand trail.
+  - Track colours: `--p0` … `--p5` (march grey, stretching teal, running sky, fingers violet, climbing amber, strength pink), `--rehab` (shoulder) and `--calf`. The Atlas phase sections use `--p0` … `--p4`.
+  - `--ok --warn --bad --info`: traffic lights, only for good/bad states (`--warn-bg --warn-line --warn-ink` for warning boxes).
+  - `--wt --wt-dot`: the weight chart's line and dots. `--logo-bg --logo-ink`: the header logo, the same in both themes.
+- The app icon: the ring logo with the left ring in volt on black (tools/icons.js); light and dark `theme-color` follow `--bg`.
+- Motifs: solid rounded badges (`.tape`, `.sess-ico`) with the track or phase letter; grade tags (`.gtag`: climbing amber; `.rtag`: running sky); segmented progress bars (`span.bar`, a CSS mask; the SVG figures use the class `bar` for the pull-up bar, so bar styles are scoped to `span.bar`); flat cards with a 16px radius and a thin line, no shadows. No `data:` images in CSS (the CSP allows images from the page's own address only).
+- Navigation: a bottom tab bar (`.tabs`, fixed; `--nav-h` is kept free at the bottom of the page; the active tab has a pill behind its icon, `.tpill`). Toasts sit above it. The Atlas adds its own sticky chip bar at the top. Menu rows (`.menu-i`) for the Więcej page; `.back-btn` on sub pages.
+- Layout: mobile first, 16px side margins, no horizontal scroll down to 320px; breakpoints at 640, 560 and 380px (below 560px the brand narrows so it fits next to the level chip). The player: top bar with a progress line, the figure, the state tag and a big timer with a segmented track, the controls in a fixed bottom bar (Wstecz, Pauza in volt, Dalej); on a wide landscape screen it uses two columns.
 - Class names are global: `.badge` is used by the progress badges and by the atlas card's animation label (`.stage .badge` overrides it). Scope new styles.
 - Charts: at most one coloured mark, thin lines, gray context, text in ink colours, a readout row that doubles as the legend, every value also in a table, drawn in real pixels for the measured width (docs/weight.md).
 
@@ -125,7 +128,7 @@ core, plan, calf, blocks, store, views, blocks-views, calf-views, config and syn
 | File | Covers |
 |---|---|
 | `tests/check.js` | `check(name, cond, extra)` prints ok/FAIL and sets exit code 1; `finish(errors)`; `built()`; `ignorable()` for blocked-font errors; `KEY`; `go(page, name)` opens a tab or a page under Więcej |
-| `tests/test-plan.js` | Node only: weekly pattern and session lengths per phase, yellow and red mornings, scale readings and gates worked out from the logged weight, the Today panel HTML |
+| `tests/test-plan.js` | Node only: weekly pattern and session lengths per phase, yellow and red mornings, scale readings and gates worked out from the logged weight, rehab day changes (skip, move, remove, add, warnings, red and yellow mornings, phase changes), the Today panel HTML |
 | `tests/test-store.js` | Node only: sanitize, merge between two devices, deletion markers, history wipe, the backup file round trip |
 | `tests/test-blocks-logic.js` | Node only: default week, no pulling in built-ins, what each rehab phase unlocks, rounds and HIIT limits, move/skip/add/remove, pattern changes, logging, points and the full-week bonus, challenge targets and rotation, records, levels, the cycle and the proposals, route lists, projects, hangboard loads, time and km parsing, editing/copying/resetting blocks, sanitize and merge of the block keys, crafted backup files |
 | `tests/test-calf-logic.js` | Node only: calf rehab days, levels, proposals up and down, marches instead of runs, challenges, running checks, walk-jogs, sanitize and merge, every screen in every phase |
@@ -136,6 +139,7 @@ core, plan, calf, blocks, store, views, blocks-views, calf-views, config and syn
 | `tests/test-blocks.js` | a Tuesday on the phone: block cards, a timed block in the player, logging a climb and yesterday's run (pace, errors, Enter), hangboard load from the done screen (% of body weight, errors), a climb with a route list (add, remove, styles), the finger chart and new records, moving, adding, skipping, other weeks, Mój tydzień, editing and creating blocks, the journal entry outside the plan, Postęp; 320px and dark |
 | `tests/test-run.js` | the run player (segments, "Dopisz dystans"), the 5 km test timed to "Meta", training paces, the charts' readout, a progression proposal accepted on Dziś, the cycle setting, the level-up celebration, ending and undoing rehab |
 | `tests/test-calf.js` | calf rehab on the phone: the start question, shoulder then calf in one go, the morning question, a march with calf pain, the calf page, the running checks and the end; the Atlas category; 320px and dark |
+| `tests/test-rehab-days.js` | rehab day changes on the phone: skip and restore on Dziś, moving the calf to another day (the next day becomes free), "Dodaj" with the rehab group, the shoulder row menu, the strength and calf warnings, after a reload; 320px and dark |
 | `tests/shots-weight.js` | screenshots only, for looking at |
 
 - Seed a state with `page.addInitScript` writing `localStorage[KEY]`. Control time with `page.clock.install({ time })` and `page.clock.runFor(ms)`.
