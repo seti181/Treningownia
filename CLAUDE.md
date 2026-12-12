@@ -7,7 +7,7 @@ Personal context (body, injury history, schedule, how the owner likes to work) i
 ## Owner and goals
 
 - Talks to Claude in English, short and informal. Every word in the app is Polish.
-- The left shoulder is in rehab (still on; the owner already climbs and runs, carefully). Until the owner says rehab is finished, nothing new may load the left shoulder beyond what the current rehab phase allows: no lock-offs with the left arm, and anything done hanging (hangboard included) must fit the rehab phase. Ask when in doubt.
+- The left shoulder is in rehab (still on; the owner already climbs, carefully). Until the owner says rehab is finished, nothing new may load the left shoulder beyond what the current rehab phase allows: no lock-offs with the left arm, and anything done hanging (hangboard included) must fit the rehab phase. Ask when in doubt.
 - The app has a calf rehab too (docs/calf.md; the current state is in `CLAUDE.local.md`). While it is on: no running and no jumps in any plan until its running checks pass.
 - Logs body weight daily.
 - Goals: a 1:20 half marathon (no race chosen yet) and climbing 7c. The app should become the owner's complete training app: log every session, show progress, suggest what to do today, and progress the training as the owner gets stronger, built from training blocks the owner can edit and move. The plan is in docs/roadmap.md.
@@ -16,8 +16,8 @@ Personal context (body, injury history, schedule, how the owner likes to work) i
 
 ## Status (3 December 2026)
 
-- Built and live: app shell and PWA; rehab with an end-of-rehab switch (off); weight with pace and goal date; training blocks with planner and editor; the run player with segments and the 5 km test; training paces; training cycle and progression proposals; animations for every exercise; the Atlas with search and 12 categories; points, badges, streaks with a weekly rest day; weekly challenges; personal records; climbing and running levels with real-form lines and a level-up celebration; charts; a route list per climbing session (OS, Flash, RP, Próba); hangboard loads in % of body weight; climbing projects (Więcej → Projekty); quality runs after the 5 km test (strides, then tempo, as proposals); hangboard added weight after rehab (backpack, +2 kg steps to +10 kg); pull-up bar blocks, HIIT and prison workouts with rounds in the player (30 November 2026); calf rehab after the shoulder session, with marches instead of runs (3 December 2026); a security pass (strict CSP, least-privilege CI, pinned actions). Details per area in docs/; the table is in docs/roadmap.md.
-- **Now: the owner is using the app (from 25 November 2026).** First check on 30 November 2026: all OK, nothing to tune yet. Keep asking now and then (too easy or too hard, bugs on the phone, the calf rehab levels) and tune when something comes up (docs/roadmap.md → Next 1).
+- Built and live: app shell and PWA; rehab with an end-of-rehab switch (off); weight with pace and goal date; training blocks with planner and editor; the run player with segments and the 5 km test; training paces; training cycle and progression proposals; animations for every exercise; the Atlas with search and 13 categories; points, badges, streaks with a weekly rest day; weekly challenges; personal records; climbing and running levels with real-form lines and a level-up celebration; charts; a route list per climbing session (OS, Flash, RP, Próba); hangboard loads in % of body weight; climbing projects (Więcej → Projekty); quality runs after the 5 km test (strides, then tempo, as proposals); hangboard added weight after rehab (backpack, +2 kg steps to +10 kg); pull-up bar blocks, HIIT and prison workouts with rounds in the player (30 November 2026); calf rehab after the shoulder session, with marches instead of runs (3 December 2026); scale readings in the shoulder rehab worked out from the logged weight (3 December 2026); a security pass (strict CSP, least-privilege CI, pinned actions). Details per area in docs/; the table is in docs/roadmap.md.
+- **Now: the owner is using the app (from 25 November 2026).** First check on 30 November 2026: all OK, nothing to tune yet. The calf rehab went live on 3 December 2026: ask how the first sessions and marches went. Keep asking now and then (too easy or too hard, bugs on the phone) and tune when something comes up (docs/roadmap.md → Next 1).
 - Hanging knee raises ("Drążek: brzuch") stay locked until rehab phase 4: the owner confirmed it on 30 November 2026. Don't unlock them earlier unless they ask.
 - Cloud sync: skipped by the owner (25 November 2026). The code stays, switched off (empty src/config.js); data lives on the phone, and the backup file (Ustawienia) is the only copy elsewhere. Don't bring it up again unless the owner does.
 - Waiting on the owner: Android app (Capacitor OK and Android Studio), Strava/GPX (a watch), ending rehab (only they decide).
@@ -29,7 +29,7 @@ Personal context (body, injury history, schedule, how the owner likes to work) i
 ```sh
 npm run build       # src/ → dist/web: index.html (the whole app), manifest.webmanifest, sw.js, icons/
 npm test            # build, then every test; exits 1 on any FAIL line
-npm run test:plan   # plan, state and blocks logic only, no browser, under a second
+npm run test:plan   # plan, state, blocks and calf logic only, no browser, about a second
 npm run preview     # serve dist/web on http://localhost:8080 (a phone on the same Wi-Fi can open it)
 npm run shots       # screenshots of the weight screens → shots/
 npm run sheet -- kolka-z-nogami,australijskie   # animation frames → shots/sheetN.svg
@@ -109,11 +109,12 @@ dist/         build output, not in git
 - **GitHub Pages** is the app: every push to `main` runs .github/workflows/pages.yml, which runs `npm test` and, only if it passes, builds and publishes `dist/web`. The repository must be public (free Pages); personal details stay in CLAUDE.local.md. One-time setup on GitHub: Settings → Pages → Source: GitHub Actions.
 - **Firebase** (sync, not in use: the owner skipped it): the project's `apiKey` and `projectId` live in src/config.js; setup and security rules in docs/sync.md. The API key is not a secret.
 - The old claude.ai artifact (https://claude.ai/artifact/HtiHUjsonGRsj3sad5ZmNY) is retired: the build no longer makes it, and the new app started with fresh data.
-- Rehab plan document (Polish, private Claude doc): https://claude.ai/artifact/1szy4nNPxGoVVRGnDQ9Mgd. Claude Code can't edit it: when a rehab number changes, tell the owner exactly what to change there.
+- Rehab plan document (Polish, private Claude doc): https://claude.ai/artifact/1szy4nNPxGoVVRGnDQ9Mgd. Claude Code can read and edit it with the Claude Docs connector (checked on 3 December 2026), but only changes it when the owner agrees. Without the connector, tell the owner exactly what to change there.
 
 ## Gotchas
 
 - Compare states with `canon()` (sorted-key JSON), never plain JSON, or sync writes when nothing changed.
+- In Node, `require()` the modules in build order, core.js first: each one reads the earlier ones from globals.
 - Playwright: control time with `page.clock`, and use `reducedMotion: 'reduce'` for full sessions (animation frames make fast-forwarding slow). Blocked font requests are not errors (`ignorable()` in tests/check.js).
 - Test hooks: `window.__TRAINER_OFFSET` (ms) shifts the app's clock; `window.__TEST_FIREBASE = { apiKey, projectId }` points sync at a fake Firebase (tests/test-sync.js); `window.__NO_LEVELUP = true` keeps the level-up overlay from covering the page in flow tests.
 - Global CSS class names: check for clashes before adding one (a chart's type class `cc-bar` once collided with the bar style).

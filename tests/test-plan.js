@@ -31,6 +31,22 @@ check('yellow morning in F1: 10 s holds at about 30%', PL.dayPlan('2026-11-04', 
 check('red morning: only the light session', ids('2026-11-07', sr) === 'lekki');
 const s2y = Object.assign(PL.defaults(), {phase:2, phaseStart:'2026-11-08'}); s2y.morning['2026-11-09']='yellow'; console.log('yellow F2', show('2026-11-09', s2y), PL.dayPlan('2026-11-09', s2y).sessions[0].blocks[6].sets+' sets');
 check('yellow morning in F2: one set fewer', PL.dayPlan('2026-11-09', s2y).sessions[0].blocks[6].sets === PL.dayPlan('2026-11-09', s2).sessions[0].blocks[6].sets - 1);
+// waga pod stopami: masa ciała minus kg na rękach z planu, w dawkach i w progach faz 1 i 2
+const hang = (phase, off, weight, d) => {
+  const s = Object.assign(PL.defaults('2026-11-01'), { phase, phaseStart: '2026-11-01', dayOffset: off, weight: weight || {} });
+  return [0, 1, 2].map(i => PL.dayPlan(PL.addDays(d || '2026-11-02', i), s)).flatMap(p => p.sessions).flatMap(x => x.blocks).filter(b => /^(zwis-podparty|lopatkowe-podparte|kolka-z-nogami)$/.test(b.ex)).map(b => b.note)[0];
+};
+const w70 = { '2026-11-01': { kg: 70, at: 1 } }, w80 = { '2026-11-01': { kg: 79.6, at: 1 } };
+check('scale reading in F1: body weight minus the kg on the arms', /^Waga pod stopami 50–55 kg ·/.test(hang(1, 0, w70)) && /^Waga pod stopami ok\. 38 kg ·/.test(hang(1, 6, w70)), hang(1, 0, w70) + ' | ' + hang(1, 6, w70));
+check('scale reading in F2 and F3', hang(2, 0, w70) === 'Waga pod stopami 38 → 25 kg' && hang(3, 0, w70) === 'Waga pod stopami 40 → 20 kg');
+check('heavier: the same kg on the arms, so a higher reading', hang(2, 0, w80) === 'Waga pod stopami 48 → 35 kg', hang(2, 0, w80));
+check('no weight logged: how much less than the body weight', hang(2, 0) === 'Waga pod stopami: 32 → 45 kg mniej, niż ważysz', hang(2, 0));
+check('a weight from more than 30 days ago is not used', /mniej, niż ważysz/.test(hang(2, 0, w70, '2026-12-02')) && hang(2, 0, w70, '2026-11-25') === 'Waga pod stopami 38 → 25 kg');
+check('a deleted weight is not used', /mniej, niż ważysz/.test(hang(2, 0, { '2026-11-01': { del: true, at: 2 } })));
+check('single exercise from the Atlas: the same reading', PL.singleSession('kolka-z-nogami', 70).blocks[0].note === 'Waga pod stopami 40 → 20 kg');
+check('gates 1 and 2: the same reading as the last dose of the phase', /\(waga pod stopami ok\. 38 kg\)/.test(PL.gatesOf(1, 70)[1]) && /\(waga pod stopami ok\. 25 kg\)/.test(PL.gatesOf(2, 70)[1]), PL.gatesOf(2, 70)[1]);
+check('gate 3 does not move with the weight: almost a full hang', [null, 60, 70, 80].every(kg => /\(waga poniżej 10 kg\)/.test(PL.gatesOf(3, kg)[0])));
+check('gates without a weight: how much less than the body weight', /\(waga pod stopami: ok\. 32 kg mniej, niż ważysz\)/.test(PL.gatesOf(1, null)[1]) && PL.gatesOf(4, null).length === 1 && PL.gatesOf(5, 70).length === 0);
 // steps sanity for day-1 morning
 const am = PL.dayPlan('2026-11-01', st).sessions[0];
 const stp = PL.steps(am);

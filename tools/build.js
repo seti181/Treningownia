@@ -54,7 +54,8 @@ const ICO = {
 // Tekst do wyszukiwania: bez wielkich liter i polskich znaków (tak samo normalizuje trener).
 const fold = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l');
 function card(ex, idx, sec) {
-  const q = fold([ex.name, ex.id.replace(/-/g, ' '), ex.dose, ex.load, (ex.cues || []).join(' '), sec || ''].join(' '));
+  const load = ex.arms ? PLANJS.feet(null, ex.arms) : ex.load; // z zapisaną wagą wskazanie liczy trainer.js
+  const q = fold([ex.name, ex.id.replace(/-/g, ' '), ex.dose, load, (ex.cues || []).join(' '), sec || ''].join(' '));
   const vb = A.view(ex).map(v => v.toFixed(1)).join(' ');
   const r = A.render(ex, A.stillTime(ex), ex.id, { full: true });
   const rung = ex.ph === 4 ? `<p class="rung">Szczebel ${idx + 1}</p>` : '';
@@ -67,7 +68,7 @@ ${ex.view ? `<span class="viewtag">${esc(ex.view)}</span>` : ''}
 </button>
 <div class="info">${rung}
 <h3>${esc(ex.name)}</h3>
-<dl class="dose"><dt>Dawka</dt><dd>${esc(ex.dose)}</dd><dt>Obciążenie</dt><dd>${esc(ex.load)}</dd></dl>
+<dl class="dose"><dt>Dawka</dt><dd>${esc(ex.dose)}</dd><dt>Obciążenie</dt><dd${ex.arms ? ` data-arms="${esc(ex.arms)}"` : ''}>${esc(load)}</dd></dl>
 <ul class="cues">${ex.cues.map(c => `<li>${esc(c)}</li>`).join('')}</ul>
 <button type="button" class="card-go" data-ex="${ex.id}">${ICO.play}Ćwicz z zegarem</button>
 </div>
@@ -239,7 +240,7 @@ ${panel('waga', 'wiecej')}
 <section class="panel" id="tab-atlas" role="tabpanel" aria-labelledby="tb-wiecej" hidden>
 <div class="wrap atlas-intro">
 <header class="t-head"><button type="button" class="back-btn" data-act="tab" data-v="wiecej">${ICO.l}Więcej</button><p class="eyebrow">Atlas</p><h1 class="t-title">Wszystkie ćwiczenia w ruchu</h1></header>
-<p class="lede">Każde ćwiczenie z planu jako zapętlona animacja. Czerwona ręka to lewa, kontuzjowana, a przerywana linia pokazuje drogę dłoni. Dotknij animacji, żeby ją zatrzymać, albo przećwicz ćwiczenie z zegarem. Ciężary są dobrane do 65 kg masy ciała.</p>
+<p class="lede">Każde ćwiczenie z planu jako zapętlona animacja. Czerwona ręka to lewa, kontuzjowana, a przerywana linia pokazuje drogę dłoni. Dotknij animacji, żeby ją zatrzymać, albo przećwicz ćwiczenie z zegarem. Ciężary to punkt startu, a wskazania wagi pod stopami liczę z Twojej zapisanej wagi.</p>
 <ul class="legend" aria-label="Legenda">
 <li><svg viewBox="0 0 30 16" aria-hidden="true"><line x1="4" y1="8" x2="26" y2="8" stroke-width="7" stroke-linecap="round" class="lg-arm"/></svg>Lewa ręka</li>
 <li><svg viewBox="0 0 30 16" aria-hidden="true"><path d="M3 12 Q15 0 27 12" class="trail"/></svg>Droga dłoni</li>

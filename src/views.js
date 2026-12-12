@@ -284,11 +284,12 @@ function progressHTML(st, today, prog) {
   // progi
   const ph = st.phase;
   h += `<h2 class="sub-h" id="gates-h">Przejście do następnej fazy</h2><section class="card gates-card">`;
-  if (PL.GATES[ph]) {
+  const gates = PL.gatesOf(ph, PL.bodyKg(st, today));
+  if (gates.length) {
     const gg = st.gates[ph] || [];
     h += `<p class="pg-lead">${tape(ph)} Do kolejnej fazy przechodzisz, gdy spełniasz wszystkie progi:</p><ul class="gates">`;
-    PL.GATES[ph].forEach((t, i) => { h += `<li><label><input type="checkbox" data-act="gate" data-i="${i}"${gg[i] ? ' checked' : ''}><span>${esc(t)}</span></label></li>`; });
-    const all = PL.GATES[ph].every((t, i) => gg[i]);
+    gates.forEach((t, i) => { h += `<li><label><input type="checkbox" data-act="gate" data-i="${i}"${gg[i] ? ' checked' : ''}><span>${esc(t)}</span></label></li>`; });
+    const all = gates.every((t, i) => gg[i]);
     h += `</ul><div class="choices"><button type="button" class="chip-btn primary" data-act="advance"${all ? '' : ' disabled'}>Przejdź: ${esc(PL.PHASES[ph + 1].name)} · +${PL.PHASE_PTS[ph + 1]} pkt</button>${ph > 1 ? '<button type="button" class="chip-btn" data-act="back">Wróć do poprzedniej fazy</button>' : ''}</div>`;
   } else h += `<p class="pg-lead">Plan główny ukończony. Dwa krótkie treningi w tygodniu utrzymują bark w formie.</p><div class="choices"><button type="button" class="chip-btn" data-act="back">Wróć do Fazy 4</button></div>`;
   if (ph === 4) h += `<p class="pg-rung">Szczebel drabinki: <b>${st.rung} z 5</b> · treningi bez bólu na tym szczeblu: ${st.rungGreen}/2. Po dwóch wchodzisz wyżej sam (+${PL.RUNG_PTS} pkt).</p>`;

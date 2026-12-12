@@ -1,10 +1,10 @@
 # Rehab module (left shoulder)
 
-The original purpose of the app. The clinical source of truth is the owner's plan document (Polish, private Claude doc): https://claude.ai/artifact/1szy4nNPxGoVVRGnDQ9Mgd. Doses, session lengths, gates and pain rules in the app must match it. Claude Code can't edit the document, so when a number changes, tell the owner exactly what to change there.
+The original purpose of the app. The clinical source of truth is the owner's plan document (Polish, private Claude doc): https://claude.ai/artifact/1szy4nNPxGoVVRGnDQ9Mgd. Doses, session lengths, gates and pain rules in the app must match it. Claude Code can read and edit the document with the Claude Docs connector, but only changes it when the owner agrees. Without the connector, tell the owner exactly what to change there.
 
 The calf has its own rehab, done right after the shoulder session (docs/calf.md). This page is about the shoulder, the player and the animation engine.
 
-Keep three places consistent: the sessions in `src/plan.js`, the exercise cards in `src/core.js` (`EX[].dose`, `load`, `cues`) and the plan document. Don't change clinical content (doses, progressions, gates, pain rules, exercise choice) unless the owner asks.
+Keep three places consistent: the sessions in `src/plan.js`, the exercise cards in `src/core.js` (`EX[].dose`, `load` or `arms`, `cues`) and the plan document. Don't change clinical content (doses, progressions, gates, pain rules, exercise choice) unless the owner asks.
 
 ## Phases
 
@@ -25,7 +25,7 @@ Nominal lengths in **training days**: F1 7, F2 21, F3 21, F4 21, then F5 (mainte
 
 | Phase | Sessions | Length |
 |---|---|---|
-| F1 | every day: `rano` "Rano" and `wieczor` "Po pracy" (adds a half-way push-up hold and the armpit stretch); Saturday shows an easy-climbing note | about 16 and 19 min |
+| F1 | every day: `rano` "Rano" and `wieczor` "Po pracy" (adds a half-way push-up hold and the armpit stretch); Saturday shows an easy-climbing note | about 16 and 19 min at the start, 17 and 21 at the end |
 | F2 | strength `sila` on Mon/Wed/Fri, light day `lekki` otherwise; Tuesday swim note, Saturday climb note | about 48 min, light day 10 min |
 | F3 | same pattern as F2 | about 56 min |
 | F4 | ladder session `drabinka` on Mon/Thu, `lekki` otherwise | about 36 min |
@@ -37,14 +37,18 @@ tests/test-plan.js checks this table; update both together.
 
 Rest between holds 10 s, gap between exercises 15 s. The shoulder-blade setting exercise is 6 × 10 s. The supported active hang is 5 sets with 20 s rest.
 
-| Days | Isometrics (5 directions) | Effort | Hang hold | Scale reading | Push-up hold |
+| Days | Isometrics (5 directions) | Effort | Hang hold | On the arms | Push-up hold |
 |---|---|---|---|---|---|
-| 0–1 | 6 × 10 s | about 30% | 10 s | 45–50 kg | 3 × 20 s |
-| 2–3 | 5 × 15 s | 40–50% | 15 s | about 42 kg | 3 × 20 s |
-| 4–5 | 4 × 20 s | 50–60% | 20 s | about 38 kg | 3 × 25 s |
-| 6+ | 3 × 30 s | 50–70% | 20 s | about 33 kg | 3 × 30 s |
+| 0–1 | 6 × 10 s | about 30% | 10 s | 15–20 kg | 3 × 20 s |
+| 2–3 | 5 × 15 s | 40–50% | 15 s | about 23 kg | 3 × 20 s |
+| 4–5 | 4 × 20 s | 50–60% | 20 s | about 27 kg | 3 × 25 s |
+| 6+ | 3 × 30 s | 50–70% | 20 s | about 32 kg | 3 × 30 s |
 
-The scale is a bathroom scale under the feet: its reading is the weight left on the legs. The readings and loads assume 65 kg body weight.
+**Scale readings.** In the supported hangs and pulls the feet stand on a bathroom scale, which shows the weight left on the legs. The plan sets the load on the arms (`arms`), and the app works out the reading: the logged weight minus that load (`PLAN.feet`, `PLAN.bodyKg`: the weight from the nearest day, up to 30 days away). Without a logged weight it says how much less than your weight the scale should show.
+
+- The same in F2 (32 → 45 kg on the arms) and F3 (30 → 50 kg), in the player and on the Atlas cards.
+- The gates of F1 and F2 show the reading of that phase's last dose. The F3 gate stays "under 10 kg", because F4 starts with a full hang.
+- Dumbbell loads don't follow the weight: they are a starting point. The plan document gives its readings for one body weight; at that weight the app shows the same numbers.
 
 ## Morning check and pain
 
@@ -74,7 +78,7 @@ Computed from the log every time; nothing is stored.
 - +2 per morning check. Streak milestones at 3/7/14/21/30/45/60/90 days: +10/25/50/75/100/125/150/200. +15 for a comeback after 5+ days off.
 - New phase through the gates: +50/+100/+150/+200, once per phase. New ladder rung: +30. Manual stage changes earn nothing.
 - Grades (`GRADES`): 4a 0, 4b 30, 4c 70, 5a 120, 5b 180, 5c 250, 6a 330, 6a+ 450, 6b 600, 6b+ 780, 6c 990, 6c+ 1250, 7a 1700, then 7a+ to 8a. A consistent run reaches about 5c after F1, 6b+ after F2, 6c+ after F3, and 7a during F4.
-- 17 badges (`BADGES`), each with the date it was earned.
+- 29 badges (`BADGES`; 12 of them are for training blocks, docs/blocks.md), each with the date it was earned.
 - Weight entries earn no points.
 
 ## Sessions and the player
@@ -86,7 +90,7 @@ Computed from the log every time; nothing is stored.
 - Step labels: `prep` "Przygotuj się" (cues and the next exercise), `hold` "Trzymaj" (countdown), `time`/`reps` "Ćwicz" (reps show a target and a "Seria zrobiona" button), `rest` "Przerwa" (animation dimmed).
 - Controls: Back (restarts the step after 3 s, otherwise the previous step), Main (pause, or "Seria zrobiona"), Next, "+15 s" during prep and rest, "Pomiń to ćwiczenie". Keyboard: Space/Enter main, ← → back and next, Esc opens the exit sheet ("Wróć do treningu" / "Zakończ i oceń ból" / "Wyjdź bez zapisu").
 - Sound: WebAudio triangle tones started on the first tap; 3-2-1 ticks before prep, rest and long holds end; start, end and finish tones; Polish speech only when a `pl` voice exists. Modes: voice, beeps, silent (set in Więcej → Ustawienia, saved under `treningownia-dzwiek`). Vibration where supported.
-- Screen: asks for a wake lock; when refused (likely inside the claude.ai iframe) it shows a tip to extend the phone's auto-lock.
+- Screen: asks for a wake lock; when the browser refuses, it shows a tip to extend the phone's auto-lock.
 - End screen: points earned (breakdown, level-up, new badges), pain 0–10 and an optional note. On calf days "Dalej: łydka" continues with the calf session in the same player; the pain question then asks about the calf (also after runs and marches while calf rehab is on). The session is logged as soon as it ends; pain and note are added after. Redoing a session already done that day earns nothing new.
 - Accessibility: the player is `role=dialog` and the rest of the page is `inert` while it's open; an `aria-live` region announces each step; with `prefers-reduced-motion` the animations show still frames.
 
@@ -97,10 +101,10 @@ Computed from the log every time; nothing is stored.
   - `root` (pelvis position), `pitch`/`roll`/`yaw` in degrees (`T = rY(rX(rZ(v, roll), pitch), yaw)`), `head` direction, `scap.l/.r = [elevation, protraction]`.
   - Limbs `lA rA lL rL`: FK directions `{a: upper, b: lower}` or 2-bone IK `{ik: [x, y, z], pole: [x, y, z]}`. Feet are `lF`/`rF`.
   - `mix()` interpolates poses: slerp for directions, lerp for positions.
-- **Exercise fields:** `id, ph (0–4, or 'lydka'), name, dose, load, cues[], view?, cam {az, el}, zoom?, props[], seq[], rep?, floor?, shadow?, path?`. `zoom` is a height in cm above the floor: the frame ends there, a close-up for small foot movements (the calf exercises). Each `seq` step is `{p: pose, m: move seconds, h: hold seconds, eff, glow, badge, mbadge, cut}`.
+- **Exercise fields:** `id, ph (0–4, or 'lydka'), name, dose, load (or arms: kg on the arms, see Scale readings), cues[], view?, cam {az, el}, zoom?, props[], seq[], rep?, floor?, shadow?, path?`. `zoom` is a height in cm above the floor: the frame ends there, a close-up for small foot movements (the calf exercises). Each `seq` step is `{p: pose, m: move seconds, h: hold seconds, eff, glow, badge, mbadge, cut}`.
 - **Props:** `box` (`layer: 'mid'` sorts it with the body), `scale`, `bar`, `band`, `cable`, `pulley`, `hbar`, `towel`, `db`, `scap`, `arrow`, `glow`, `rings` (`{x, y: ring height, z, vis: visible strap length}`; straps run out of the frame upwards), `pack` (backpack, `on: 'knees' | 'back'`). Anchor points for `glow` and `arrow` include `lCalf` and `rCalf`.
 - **Calf poses:** `CALF({one, knee, a, step, up, free, full})` puts the toes in place and works out the ankle, hips and knees from the heel angle `a`; `calfRep` and `calfHop` build the loops.
-- **Equipment rule:** the rehab was planned for rings (the owner also has a door-frame pull-up bar, but the rehab stays on rings unless the owner asks), so every hanging and pulling exercise is drawn on rings: the supported hangs (rings low, scale under the feet), `kolka-z-nogami` (feet-assisted ring pull-up, 35 → 15 kg on the scale; it replaced the lat pulldown), `australijskie` (ring row) and the whole F4 ladder (rings high). `wallBar()` is no longer used.
+- **Equipment rule:** the rehab was planned for rings (the owner also has a door-frame pull-up bar, but the rehab stays on rings unless the owner asks), so every hanging and pulling exercise is drawn on rings: the supported hangs (rings low, scale under the feet), `kolka-z-nogami` (feet-assisted ring pull-up; it replaced the lat pulldown), `australijskie` (ring row) and the whole F4 ladder (rings high). `wallBar()` is no longer used.
 - **Rendering:** orthographic camera, depth-sorted SVG strings. Body parts are tapered capsules (`capsule()`, radii in `RAD`) with a halo outline in the stage colour (`.halo`) so overlaps stay readable. Far-side limbs get class `far`; the left arm gets class `L` (accent red). Floor and shadow are radial gradients (`#fl-uid`, `#sh-uid`) applied through inline `style="fill:url(#…)"`. A dashed trail shows the left hand's path over the loop (`handPath`, cached; `path: false` turns it off). A gentle breathing motion runs all the time (3.8 s period). About 0.2 ms per frame.
 - `render(ex, t, uid, {full: true})` returns `{svg, badge}` (the badge is an HTML overlay). `view(ex)` gives a 4:3 viewBox from sampled bounds; `stillTime(ex)` the representative frame.
 - **Check visually** after any pose or camera change: `npm run sheet -- id1,id2`, open `shots/sheet0.svg` in a browser, and look for limbs hidden behind props, unreadable rotations and badges cut off.
@@ -110,4 +114,3 @@ Computed from the log every time; nothing is stored.
 - Ladder rung 1 holds are fixed at 5 × 15 s, while the plan document says to build from 10 to 30 s.
 - "Zrób jeszcze raz" overwrites that session's log entry.
 - F2 and F3 sessions run 48–56 min. Trim them only if the owner asks.
-- Loads and scale readings assume 65 kg; they could follow the logged body weight (docs/roadmap.md).

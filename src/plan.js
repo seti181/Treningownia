@@ -3,8 +3,8 @@
 'use strict';
 const A = G.ATLAS;
 const START = '2026-11-01';
-const NAMES = {};
-A.EX.forEach(e => { NAMES[e.id] = e.name; });
+const NAMES = {}, ARMS = {};
+A.EX.forEach(e => { NAMES[e.id] = e.name; if (e.arms) ARMS[e.id] = e.arms; });
 
 const PHASES = {
   1: { name: 'Faza 1 · Izometria', len: 7, tape: 'F1', c: '--p1' },
@@ -14,8 +14,8 @@ const PHASES = {
   5: { name: 'Na stałe · profilaktyka', len: 0, tape: 'N', c: '--p0' }
 };
 const GATES = {
-  1: ['Wszystkie ćwiczenia izometryczne na 70% siły nie bolą (0–2)', 'Aktywny zwis z podparciem nóg z ok. połową ciężaru na rękach (waga pod stopami ok. 33 kg) daje ból 0–2', 'Przez tydzień nie masz zaostrzeń następnego ranka'],
-  2: ['Rotacja zewnętrzna w leżeniu: lewa ręka jak prawa (ten sam ciężar, 15 powtórzeń)', 'Podciąganie łopatkowe z podparciem nóg z większością ciężaru na rękach (waga ok. 20 kg) daje ból 0–2', 'Przez dwa tygodnie treningi nie dają zaostrzeń następnego ranka'],
+  1: ['Wszystkie ćwiczenia izometryczne na 70% siły nie bolą (0–2)', kg => 'Aktywny zwis z podparciem nóg z ok. połową ciężaru na rękach' + onFeet(kg, 'ok. 32') + ' daje ból 0–2', 'Przez tydzień nie masz zaostrzeń następnego ranka'],
+  2: ['Rotacja zewnętrzna w leżeniu: lewa ręka jak prawa (ten sam ciężar, 15 powtórzeń)', kg => 'Podciąganie łopatkowe z podparciem nóg z większością ciężaru na rękach' + onFeet(kg, 'ok. 45') + ' daje ból 0–2', 'Przez dwa tygodnie treningi nie dają zaostrzeń następnego ranka'],
   3: ['Aktywny zwis z podparciem nóg z prawie całym ciężarem na rękach (waga poniżej 10 kg) daje ból 0–2', 'W rotacji 90/90 z łokciem na wysokości barku nic nie przeskakuje i nie czujesz niepewności', 'Przez dwa tygodnie Faza 3 nie daje zaostrzeń'],
   4: ['Pełne podciąganie 3 × 5 bez bólu (0–2) przez dwa tygodnie']
 };
@@ -34,6 +34,17 @@ function monday(s) { return addDays(s, -((dow(s) + 6) % 7)); }
 function longDate(s) { const d = parse(s); return DAYS[d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS[d.getMonth()]; }
 function shortDate(s) { const d = parse(s); return DSHORT[d.getDay()] + ' ' + d.getDate() + '.' + (d.getMonth() + 1); }
 
+// ---------- waga łazienkowa pod stopami ----------
+// Zwisy z podparciem nóg: plan podaje kg na rękach, a waga pod stopami pokazuje resztę, czyli masę ciała (kg, z bodyKg) minus tyle.
+// Bez zapisanej wagi zostaje sama różnica. arms: 'ok. 32', '15–20' albo '32 → 45'.
+function feet(kg, arms) {
+  if (!kg) return 'Waga pod stopami: ' + arms + ' kg mniej, niż ważysz';
+  return 'Waga pod stopami ' + arms.replace(/(\d+)–(\d+)/, '$2–$1').replace(/\d+/g, n => Math.max(0, Math.round(kg - n))) + ' kg';
+}
+// Progi faz 1 i 2 to ostatnia dawka fazy, więc ich wskazanie liczy się tak samo. Próg fazy 3 (poniżej 10 kg) jest stały: faza 4 zaczyna się od pełnego zwisu.
+function onFeet(kg, arms) { return ' (' + feet(kg, arms).replace('Waga', 'waga') + ')'; }
+function gatesOf(ph, kg) { return (GATES[ph] || []).map(t => (typeof t === 'function' ? t(kg) : t)); }
+
 // ---------- bloki ćwiczeń ----------
 const H = (ex, sets, hold, rest, note) => ({ ex, kind: 'hold', sets, hold, rest, note });
 const R = (ex, sets, reps, rest, note, side) => ({ ex, kind: 'reps', sets, reps, rest, note, side: side || '' });
@@ -44,18 +55,18 @@ const STRETCH = n => H('rozciaganie-pacha', n, 25, 10, 'Do lekkiego ciągnięcia
 
 // Faza 1: czas i siła rosną co 2 dni, objętość spada, żeby sesja zostawała krótka.
 function p1Dose(day) {
-  if (day <= 1) return { sets: 6, hold: 10, effort: 'ok. 30% siły', hang: 10, scale: 'Waga pod stopami 45–50 kg', push: [3, 20] };
-  if (day <= 3) return { sets: 5, hold: 15, effort: 'ok. 40–50% siły', hang: 15, scale: 'Waga pod stopami ok. 42 kg', push: [3, 20] };
-  if (day <= 5) return { sets: 4, hold: 20, effort: 'ok. 50–60% siły', hang: 20, scale: 'Waga pod stopami ok. 38 kg', push: [3, 25] };
-  return { sets: 3, hold: 30, effort: '50–70% siły', hang: 20, scale: 'Waga pod stopami ok. 33 kg', push: [3, 30] };
+  if (day <= 1) return { sets: 6, hold: 10, effort: 'ok. 30% siły', hang: 10, arms: '15–20', push: [3, 20] };
+  if (day <= 3) return { sets: 5, hold: 15, effort: 'ok. 40–50% siły', hang: 15, arms: 'ok. 23', push: [3, 20] };
+  if (day <= 5) return { sets: 4, hold: 20, effort: 'ok. 50–60% siły', hang: 20, arms: 'ok. 27', push: [3, 25] };
+  return { sets: 3, hold: 30, effort: '50–70% siły', hang: 20, arms: 'ok. 32', push: [3, 30] };
 }
-function sP1(day, evening, easy) {
+function sP1(day, evening, easy, kg) {
   const d = p1Dose(day);
   const effort = easy ? 'ok. 30% siły' : d.effort;
   const b = [WARM(60)];
   ISO5.forEach(id => b.push(H(id, d.sets, d.hold, 10, effort)));
   b.push(H('ustawienie-lopatki', 6, 10, 5, 'Delikatnie, barki nie idą do uszu'));
-  b.push(H('zwis-podparty', 5, d.hang, 20, d.scale + ' · ból najwyżej 3/10'));
+  b.push(H('zwis-podparty', 5, d.hang, 20, feet(kg, d.arms) + ' · ból najwyżej 3/10'));
   if (evening) { b.push(H('pompka-blok', d.push[0], d.push[1], 20, 'Masa ciała')); b.push(STRETCH(3)); }
   return {
     id: evening ? 'wieczor' : 'rano', label: evening ? 'Po pracy' : 'Rano', short: '2× izo',
@@ -70,11 +81,11 @@ function sLight() {
   return { id: 'lekki', label: 'Lekki dzień', short: 'Lekki', title: 'Ruch i lekka izometria', gap: 15, blocks: b };
 }
 const isoWarm = () => ISO5.map(id => H(id, 1, 20, 10, 'Izometria na rozgrzewkę, ok. 50% siły'));
-function sP2() {
+function sP2(kg) {
   return {
     id: 'sila', label: 'Trening', short: 'Siła', title: 'Siła w ruchu', gap: 40, blocks: [
       WARM(120), ...isoWarm(),
-      R('lopatkowe-podparte', 3, '8–10', 60, 'Waga pod stopami 33 → 20 kg'),
+      R('lopatkowe-podparte', 3, '8–10', 60, feet(kg, ARMS['lopatkowe-podparte'])),
       R('guma-proste-rece', 3, '12–15', 45, 'Średnia guma'),
       R('guma-do-klatki', 3, '12', 45, 'Średnia guma'),
       R('wioslowanie', 3, '12', 45, '8 → 16 kg', 'Lewa ręka, potem prawa'),
@@ -86,11 +97,11 @@ function sP2() {
     ]
   };
 }
-function sP3() {
+function sP3(kg) {
   return {
     id: 'sila', label: 'Trening', short: 'Siła', title: 'Cięższe ciągnięcie i praca nad głową', gap: 45, blocks: [
       WARM(120), ...isoWarm(),
-      R('kolka-z-nogami', 3, '8–10', 75, 'Waga pod stopami 35 → 15 kg'),
+      R('kolka-z-nogami', 3, '8–10', 75, feet(kg, ARMS['kolka-z-nogami'])),
       R('australijskie', 3, '8–12', 75, 'Masa ciała · trudniej: stopy dalej w przód'),
       R('rotacja-9090', 3, '12', 45, 'Lekka guma'),
       R('wyciskanie-polklek', 3, '8–10', 60, '6 → 12 kg', 'Lewa ręka, potem prawa'),
@@ -181,14 +192,15 @@ function dayPlan(date, st) {
   const ph = st.phase, wd = dow(ref);
   const di = practice ? 0 : phaseDay(st, ref);
   const m = practice ? null : st.morning[date];
+  const kg = bodyKg(st, date);
   let sessions, notes = [], advice = null;
   if (ph === 1) {
     const easy = m === 'yellow';
     const dd = easy ? Math.max(0, di - 1) : di;
-    sessions = [sP1(dd, false, easy), sP1(dd, true, easy)];
+    sessions = [sP1(dd, false, easy, kg), sP1(dd, true, easy, kg)];
     if (wd === 6) notes.push(NOTES.climb1);
   } else if (ph === 2 || ph === 3) {
-    sessions = [[1, 3, 5].indexOf(wd) >= 0 ? (ph === 2 ? sP2() : sP3()) : sLight()];
+    sessions = [[1, 3, 5].indexOf(wd) >= 0 ? (ph === 2 ? sP2(kg) : sP3(kg)) : sLight()];
     if (wd === 2) notes.push(NOTES.swim);
     if (wd === 6) notes.push(NOTES.climb);
   } else if (ph === 4) {
@@ -292,14 +304,17 @@ function dose(b) {
   return b.sets + ' × ' + b.reps;
 }
 // Pojedyncze ćwiczenie z atlasu: dawka z planu, a gdy ćwiczenia nie ma w sesjach, z opisu karty.
-const DEFAULT_BLOCK = {};
-[sP1(6, true), sLight(), sP2(), sP3(), sP4(1), sP4(2), sP4(3), sP4(4), sP4(5), sP5()].forEach(s => s.blocks.forEach(b => {
-  if (!DEFAULT_BLOCK[b.ex] || (DEFAULT_BLOCK[b.ex].sets === 1 && b.sets > 1)) DEFAULT_BLOCK[b.ex] = b;
-}));
-function singleSession(exId) {
+function defaultBlock(exId, kg) {
+  let b = null;
+  [sP1(6, true, false, kg), sLight(), sP2(kg), sP3(kg), sP4(1), sP4(2), sP4(3), sP4(4), sP4(5), sP5()].forEach(s => s.blocks.forEach(x => {
+    if (x.ex === exId && (!b || (b.sets === 1 && x.sets > 1))) b = x;
+  }));
+  return b;
+}
+function singleSession(exId, kg) {
   const ex = A.EX.find(e => e.id === exId) || (G.BLOCKS && G.BLOCKS.CAT[exId]);
   if (!ex) return null;
-  let b = DEFAULT_BLOCK[exId];
+  let b = defaultBlock(exId, kg);
   if (!b) {
     const mh = /(\d+)\s*×\s*(\d+)(?:–\d+)?\s*s/.exec(ex.dose), mr = /(\d+)\s*×\s*([\d–]+)/.exec(ex.dose);
     b = mh ? H(exId, +mh[1], +mh[2], 20, ex.load) : mr ? R(exId, +mr[1], mr[2], 45, ex.load) : H(exId, 3, 15, 30, ex.load);
@@ -566,6 +581,17 @@ function weightWindow(st, today, days) {
   out.min = min; out.max = max;
   return out;
 }
+// Waga z najbliższego dnia (najwyżej 30 dni od d); null bez danych. Z niej liczą się wskazania wagi pod stopami i obciążenie zwisów na palcach.
+function bodyKg(st, d) {
+  let best = null, gap = 31;
+  Object.keys(st.weight || {}).forEach(k => {
+    const w = st.weight[k];
+    if (!w || w.del || typeof w.kg !== 'number') return;
+    const g = Math.abs(diff(k, d));
+    if (g <= 30 && (g < gap || (g === gap && k < d))) { gap = g; best = w.kg; }
+  });
+  return best;
+}
 const weightOn = (st, d) => { const e = st.weight && st.weight[d]; return e && !e.del && typeof e.kg === 'number' ? e.kg : null; };
 // Najbliższy dzień przed dziś bez pomiaru (do formularza „pomiar z innego dnia”).
 function weightGapDay(st, today) {
@@ -586,7 +612,7 @@ function parseKg(s) {
 const API = {
   START, PHASES, GATES, NAMES, GRADES, BADGES, SPTS, STREAK, PHASE_PTS, RUNG_PTS, PAIN_PTS, MORNING_PTS, COMEBACK_PTS,
   ymd, parse, addDays, diff, dow, monday, longDate, shortDate, DAYS, DSHORT, MONTHS, defaults, hasLog, isDone, doneDays, phaseDay, lastTraining, breakInfo,
-  dayPlan, steps, seconds, repSec, dose, singleSession, entryPoints, gradeOf, gradeBand, progress,
+  dayPlan, steps, seconds, repSec, dose, singleSession, feet, gatesOf, bodyKg, entryPoints, gradeOf, gradeBand, progress,
   CLIMB_STEP, RUN_LEVELS, RUN_STEP, ladder, climbLevel, runLevel,
   weightEntries, weightTrend, weightStats, weightWindow, weightOn, weightGapDay, setWeight, delWeight, setGoal, parseKg,
   addEvent, actAdvance, actBack, actRestart, actSetStage

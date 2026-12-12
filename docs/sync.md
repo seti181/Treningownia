@@ -21,7 +21,7 @@ The app works fully without an account: everything is saved on the device. Signi
 
 When it runs: 1.5 s after every change, on start, when the app comes back to the foreground (if the last sync is older than 30 s), when the network comes back, and every 5 minutes while the app is open. Leaving the app flushes a pending sync.
 
-Status texts (`SYNC` in trainer.js) appear at the bottom of Dziś, Waga, Rehabilitacja and in Ustawienia: device only, signed out, connecting, synced, offline, error, no access (rules), session expired.
+Status texts (`SYNC` in trainer.js) appear at the bottom of Dziś, Waga and Rehabilitacja barku, and in Ustawienia: device only, signed out, connecting, synced, offline, error, no access (rules), session expired.
 
 ## One-time setup (the owner, in the Firebase console)
 

@@ -230,6 +230,12 @@ function renderAll() {
   if (hdr) hdr.innerHTML = V.headChip(prog);
   Object.keys(stale).forEach(k => { stale[k] = true; });
   if (stale[tab] !== undefined) renderPanel(tab);
+  paintFeet();
+}
+// Atlas jest gotowy z budowania; tylko wskazania wagi pod stopami idą za zapisaną wagą.
+function paintFeet() {
+  const kg = PL.bodyKg(state, shownDay);
+  document.querySelectorAll('#tab-atlas [data-arms]').forEach(n => { n.textContent = PL.feet(kg, n.dataset.arms); });
 }
 function showTab(name, opts) {
   if (PAGES.indexOf(name) < 0) name = 'dzis';
@@ -1133,7 +1139,7 @@ function stageView(ex) { return ex.plain ? PLAIN_VB : A.view(ex).map(v => v.toFi
 function stageSvg(ex, t, pfx) { return ex.plain ? plainSvg(ex) : A.render(ex, t, pfx, { full: true }).svg; }
 function stillOf(ex) { return ex.plain ? 0 : A.stillTime(ex); }
 function startSingle(exId, btn) {
-  const s = PL.singleSession(exId);
+  const s = PL.singleSession(exId, PL.bodyKg(state, today()));
   if (!s) return;
   audioInit();
   openPlayer(s, today(), true, btn);

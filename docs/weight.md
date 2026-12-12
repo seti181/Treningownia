@@ -1,6 +1,6 @@
 # Weight module
 
-Added in November 2026. It is deliberately separate from the rehab plan: no points or badges, neutral wording (signed kilograms, "bez zmian"), and a history wipe keeps it.
+Added in November 2026. It is deliberately separate from the rehab plan: no points or badges, neutral wording (signed kilograms, "bez zmian"), and a history wipe keeps it. Two other parts read it: the scale readings in the shoulder rehab (docs/rehab.md) and the hangboard loads (docs/blocks.md).
 
 ## Where it shows
 
@@ -19,6 +19,7 @@ Added in November 2026. It is deliberately separate from the rehab plan: no poin
 - `state.weight` holds one entry per day: `{ kg, at }`. Deleting writes a marker `{ del: true, at }` instead of removing the key, so the entry doesn't come back from another device. `weightGoal` (kg or null) and `weightGoalAt` (ms) hold the goal.
 - `parseKg(text)` accepts "66,4", "66.4", "66" and "66,4 kg", from 25 to 300 kg, and rejects typos like "664" or "6,64".
 - `setWeight`, `delWeight`, `setGoal(state, kg | null, now)`, `weightOn(state, day)`, `weightGapDay(state, today)`.
+- `bodyKg(state, day)`: the weight logged nearest that day, up to 30 days away, or null.
 - `weightEntries(state)`: sorted `[{ d, kg }]`.
 - `weightTrend(entries)`: for each entry, the mean of the entries in the 7 calendar days ending on it (`kg` rounded to 0.1, `raw` unrounded).
 - `weightStats(state, today)`: latest entry, current average, min, max, goal, today's value.
@@ -47,7 +48,3 @@ Added in November 2026. It is deliberately separate from the rehab plan: no poin
 ## Sync
 
 `mergeWeight()` runs in every merge, including when the plan's `epoch` differs: for each day the later `at` wins (deletion markers included), and the goal follows the later `weightGoalAt`. A history wipe on one device therefore never removes weight entries. tests/test-sync.js covers entries and the goal from another device, a deletion from another device, a stale remote, and a wipe elsewhere.
-
-## Ideas
-
-See docs/roadmap.md: weekly summary, and loads that follow the logged body weight instead of the fixed 65 kg.

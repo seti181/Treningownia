@@ -375,17 +375,7 @@ function hangKg(st, b) {
   const kg = last && (last.e.at || 0) >= (b.at || 0) ? last.e.kg : typeof h.x.kg === 'number' ? h.x.kg : last ? last.e.kg : null;
   return kg != null && kg > 0 && !st.rehabDone ? 0 : kg;
 }
-// Waga z najbliższego dnia (najwyżej 30 dni od d); null bez danych.
-function bodyKg(st, d) {
-  let best = null, gap = 31;
-  Object.keys(st.weight || {}).forEach(k => {
-    const w = st.weight[k];
-    if (!w || w.del || typeof w.kg !== 'number') return;
-    const g = Math.abs(PL.diff(k, d));
-    if (g < gap || (g === gap && k < d)) { gap = g; best = w.kg; }
-  });
-  return best;
-}
+const bodyKg = PL.bodyKg;
 function hangPct(st, d, e) {
   if (!e || typeof e.kg !== 'number') return null;
   const bw = bodyKg(st, d);

@@ -662,7 +662,7 @@ const EX = [
     seq: [{ p: P({}), h: 0.8 }, { p: P({ scap: { l: [-3, -4], r: [-3, -4] } }), m: 0.8, h: 2.4, eff: 1, badge: 'TRZYMAJ' }, { p: P({}), m: 0.8, h: 0.3 }]
   },
   {
-    id: 'zwis-podparty', ph: 1, name: 'Aktywny zwis z podparciem nóg', dose: '5 × 10–20 s', load: 'Waga pod stopami: 45–50 → 33 kg',
+    id: 'zwis-podparty', ph: 1, name: 'Aktywny zwis z podparciem nóg', dose: '5 × 10–20 s', arms: '15–20 → 32',
     cues: ['Stopy na wadze, dłonie na kółkach', 'Ściągnij łopatki w dół i trzymaj', 'Ból najwyżej 3/10'],
     cam: { az: 25, el: 8 },
     props: [...HS_PROPS, { t: 'arrow', at: 'lS', off: [0, 6, -9], dir: [0, -1, 0], len: 12 }, { t: 'glow', at: 'lArm' }],
@@ -691,7 +691,7 @@ const EX = [
   },
   // ---------------- FAZA 2 ----------------
   {
-    id: 'lopatkowe-podparte', ph: 2, name: 'Podciąganie łopatkowe z podparciem nóg', dose: '3 × 8–10', load: 'Waga pod stopami: 33 → 20 kg',
+    id: 'lopatkowe-podparte', ph: 2, name: 'Podciąganie łopatkowe z podparciem nóg', dose: '3 × 8–10', arms: '32 → 45',
     cues: ['Łokcie proste przez cały ruch', 'Łopatki w dół, potem powoli w górę'],
     cam: { az: 25, el: 8 },
     props: [...HS_PROPS, { t: 'arrow', at: 'lS', off: [0, 6, -9], dir: [0, -1, 0], len: 12 }, { t: 'glow', at: 'lArm' }],
@@ -763,7 +763,7 @@ const EX = [
   },
   // ---------------- FAZA 3 ----------------
   {
-    id: 'kolka-z-nogami', ph: 3, name: 'Podciąganie na kółkach z pomocą nóg', dose: '3 × 8–10', load: 'Waga pod stopami: 35 → 15 kg',
+    id: 'kolka-z-nogami', ph: 3, name: 'Podciąganie na kółkach z pomocą nóg', dose: '3 × 8–10', arms: '30 → 50',
     cues: ['Kółka na wysokości brody, stopy na wadze pod nimi', 'Najpierw łopatki w dół, potem łokcie do żeber', 'Nogi tylko pomagają; w dół powoli, ok. 3 s'],
     cam: { az: 30, el: 8 },
     props: [{ t: 'scale', c: [0, 2.5, 8], h: [17, 2.5, 14] }, { t: 'rings', x: 21, y: 150, z: 4, vis: 45 }, { t: 'arrow', at: 'lE', off: [7, -3, 0], dir: [0, -1, 0], len: 14 }, { t: 'glow', at: 'lLat' }],

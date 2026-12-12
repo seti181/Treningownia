@@ -1,6 +1,6 @@
-# Training blocks (stage 1a)
+# Training blocks
 
-A block is a reusable training unit: a run, a climbing session, a finger session, a strength session, a stretch. Blocks fill the week from a default pattern ("Mój tydzień"); any single day can then be changed (move, skip, add, remove). Every completed block goes into the log and earns points. The shoulder rehab stays as it was and runs alongside (docs/rehab.md).
+A block is a reusable training unit: a run, a march, a climbing session, a finger session, a strength session, a stretch. Blocks fill the week from a default pattern ("Mój tydzień"); any single day can then be changed (move, skip, add, remove). Every completed block goes into the log and earns points. The shoulder rehab stays as it was and runs alongside (docs/rehab.md).
 
 Code: `src/blocks.js` (logic, `window.BLOCKS`), `src/blocks-views.js` (screens, added to `window.VIEWS`), the block actions in trainer.js (`blockAction`, `openLog`, `saveLog`, `openEditor`, `saveEditor`, `startBlock`).
 
@@ -18,7 +18,7 @@ Code: `src/blocks.js` (logic, `window.BLOCKS`), `src/blocks-views.js` (screens, 
 - +2 for rating effort (1–10) or pain (0–10; shoulder, or calf on runs and marches while calf rehab is on) on the entry. An interrupted timed block earns half.
 - Weekly challenges and personal records (below).
 - The day streak and its bonuses count every training day: rehab sessions and blocks.
-- Badges: first run, first climb, first finger session, full week, 50 km, 100 km, 10 climbs, first challenge, 10 challenges, first record, 10 records.
+- Badges: first run, first climb, first finger session, full week, 50 km, 100 km, 10 climbs, first project sent, first challenge, 10 challenges, first record, 10 records.
 - Points are computed from the log in `PLAN.progress()` (which reads `BLOCKS.entries()`), never stored. The grade path on Postęp goes to 7c.
 
 ## Runs: segments, the run player and training paces
@@ -28,7 +28,7 @@ Code: `src/blocks.js` (logic, `window.BLOCKS`), `src/blocks-views.js` (screens, 
 - The 5 km test (`bieg-test5`): 10 min warm-up, then an open-ended test leg that ends on "Meta" (only this leg is timed), then a walk.
 - **Training paces** (`BLOCKS.paces`): from the latest believable 5 km test (4,9+ km, 2:30–15:00 per km, last 120 days). Zones as multiples of the test pace: easy 1,22–1,32, steady 1,12–1,18, tempo 1,04–1,08, interval 0,97–1,01, strides 0,88–0,94. Shown on run cards (`paceText`), in the library and on Postęp ("Tempa treningowe"). Without a test, easy runs say "na rozmowę" and the after-test blocks carry a note.
 - **Marches** (track `marsz`, kind `run`): "Marsz" 40 min and "Długi marsz" 55 min, logged with distance and time. Their own track keeps them out of km, pace, records, the running level and the predicted half marathon. "Marszobieg" (walk-jog) is a run. While calf rehab is on, they replace the runs in the plan (docs/calf.md).
-- Built-in runs: easy run 40 min, long run 55 min, strides, 5 km test; after the test: tempo (10 + 20 + 10 min), intervals 6 × 3 min with 2 min jog, progression run. The default week has easy runs only until the test (owner, 24 November 2026).
+- Built-in runs: easy run 40 min, long run 55 min, 5 km test; after the test: strides, tempo (10 + 20 + 10 min), intervals 6 × 3 min with 2 min jog, progression run. The default week has easy runs only until the test (owner, 24 November 2026).
 
 ## Training cycle and progression proposals
 
@@ -79,7 +79,7 @@ Code: `src/blocks.js` (logic, `window.BLOCKS`), `src/blocks-views.js` (screens, 
 - Rehabilitacja barku page → "Koniec rehabilitacji" (with a confirmation; can be undone). Sets `rehabDone` (date, synced by `rehabDoneAt`) and moves the rehab to phase 5 (maintenance).
 - Effects: blocks with `afterRehab` appear (the built-in "Podciąganie": active hang 3 × 10 s, pull-ups 4 × 3–5, ring rows 3 × 8–10, doses from the rehab plan's last phase; "Drążek: podciąganie" on the door-frame bar: overhand 4 × 3–5, underhand 3 × 3–5, hanging leg raises 3 × 5); the climbing card loses the shoulder reminder (`climbNote`); Dziś and Tydzień show only the maintenance sessions, not the light days.
 - While rehab is on, `afterRehab` blocks are hidden everywhere (library, pickers, pattern editor).
-- `fromPhase: n` unlocks a block from rehab phase n (or after rehab): "Drążek: brzuch" (hanging knee raises need an active hang, which the rehab plan brings in phase 4). Before that the library names it under Siła ("Od fazy 4 rehabilitacji: …"). The owner said on 30 November 2026 that only a full pull-up still hurts; the gate follows the rehab plan until they say otherwise.
+- `fromPhase: n` unlocks a block from rehab phase n (or after rehab): "Drążek: brzuch" (hanging knee raises need an active hang, which the rehab plan brings in phase 4). Before that the library names it under Siła ("Od fazy 4 rehabilitacji: …"). The owner confirmed this gate on 30 November 2026.
 
 ## Pull-up bar, HIIT and rounds (owner, 30 November 2026)
 
@@ -108,7 +108,7 @@ Four per Monday–Sunday week, shown on Dziś (compact), Tydzień (for the week 
 
 | Id | Challenge | Target | Points |
 |---|---|---|---|
-| `pelny` | Pełny tydzień (always) | 3 runs and 3 climbs | 25 |
+| `pelny` | Pełny tydzień (always) | 3 runs and 3 climbs (marches count as runs while calf rehab is on) | 25 |
 | `km` | Kilometry tygodnia (always) | average of the 4 weeks before + 10%, at least 10 km | 20 |
 | `dlugi` | Długi bieg | one run of the longest of the 4 weeks before + 1 km (8 to 21 km) | 15 |
 | `palce2` | Palce dwa razy | 2 finger sessions | 15 |
@@ -131,11 +131,11 @@ Longest run, best pace on runs of 5+ km and of 10+ km, most km in a week, hardes
 | Kind | Logged as | Example |
 |---|---|---|
 | `timed` | runs in the player (voice, timer, rests); or "Zapisz bez zegara" | fingers, push-ups, rings, core, stretching |
-| `run` | distance (km), time (`34:10`, `1:05:30` or minutes), pace computed | easy run, strides, long run, 5 km test |
+| `run` | distance (km), time (`34:10`, `1:05:30` or minutes), pace computed | easy run, strides, long run, 5 km test, march, walk-jog |
 | `climb` | where (Hala, Ściana, Skała, TRS), minutes, hardest grade, routes | Wspinanie |
 | `simple` | minutes | anything else |
 
-All kinds take effort, a note and (except runs) shoulder pain.
+All kinds take effort and a note. All but runs and marches also take shoulder pain; runs and marches take calf pain instead, only while calf rehab is on.
 
 A timed block's items have the rehab session shape (`hold`, `reps`, `time`; docs/rehab.md), so the player runs them unchanged. Exercises come from the rehab atlas (`ATLAS.EX`) or from `BLOCKS.CAT`.
 
@@ -143,7 +143,7 @@ A timed block's items have the rehab session shape (`hold`, `reps`, `time`; docs
 
 `BLOCKS.CAT` holds the block exercises (name, track, three cues). Each has an animation in the engine, `ATLAS.MOVES` in core.js (dose and load for the atlas card, camera, props, key poses); `CAT[id]` is that same object with the name, cues and track added, so the player, the atlas cards and "Ćwicz z zegarem" all use it. An exercise without an entry in `MOVES` falls back to `plain` (the player draws a simple stage with the track's icon). tests/test-blocks-logic.js checks that every block exercise has an animation and renders with a finite frame.
 
-- Moves: finger warm-up; hangboard hang (20 and 15 mm, feet on a chair, shoulders active); push-up; ring support hold; ring push-up; ring plank; knee tucks with feet in rings; plank; side plank (right forearm, left hand on the hip); hollow hold; dead bug; calf, hamstring, quad, hip-flexor and glute stretches; child's pose; on the door-frame bar: hang, knee raise, leg raise, overhand and underhand pull-up; squat, jumping jacks, lunge, mountain climbers, burpee, high knees (skip A).
+- Moves: finger warm-up; hangboard hang (20 and 15 mm, feet on a chair, shoulders active); push-up; ring support hold; ring push-up; ring plank; knee tucks with feet in rings; plank; side plank (right forearm, left hand on the hip); hollow hold; dead bug; calf, hamstring, quad, hip-flexor and glute stretches; child's pose; on the door-frame bar: hang, knee raise, leg raise, overhand and underhand pull-up; squat, jumping jacks, lunge, mountain climbers, burpee, high knees (skip A); jogging, fast running and walking.
 - Helpers for these: `DOOR` (frame and bar), `DB` (hang pose), `SQ`, `JJ`, `LUNGE`, `PLANK_IK` (plank with IK legs, so it blends into a crouch), `CROUCH`, `JUMP`, `KNEE_UP`.
 - New engine pieces: the `footrings` prop (rings around the ankles, straps up to an anchor), and the anchor points `lFt`, `rFt` (ankles) and `core` (mid-torso, for the glow).
 - Helpers next to the moves: `HG` (hangboard pose), `RS` (ring support), `fplank` (forearm plank), `BACK` (lying on the back, head towards −z).
@@ -160,9 +160,9 @@ A timed block's items have the rehab session shape (`hold`, `reps`, `time`; docs
 - Core: plank, side plank, hollow hold, dead bug.
 - Rozciąganie po biegu (about 7 min) and Rozciąganie pełne (about 13 min, with the armpit stretch from the rehab).
 
-No pull-ups, ring rows or hanging pulls in any block: those stay inside the rehab plan until the owner says rehab is done. tests/test-blocks-logic.js checks this. Later additions (pull-up bar, HIIT): see "Pull-up bar, HIIT and rounds".
+No pull-ups, ring rows or hanging pulls in any block: those stay inside the rehab plan until the owner says rehab is done. tests/test-blocks-logic.js checks this. The later additions (pull-up bar, HIIT, marches) are described above.
 
-Default week (`DEFAULT_WEEK`, 0 = Sunday): Pn bieg spokojny + rozciąganie, Wt palce + wspinanie, Śr przebieżki + rozciąganie, Cz wspinanie, Pt długi bieg + rozciąganie, So pompki + kółka + rozciąganie pełne, Nd wspinanie.
+Default week (`DEFAULT_WEEK`, 0 = Sunday): Pn bieg spokojny + rozciąganie, Wt palce + wspinanie, Śr bieg spokojny + rozciąganie, Cz wspinanie, Pt długi bieg + rozciąganie, So pompki + kółka + rozciąganie pełne, Nd wspinanie.
 
 ## State
 
@@ -184,14 +184,10 @@ hold item in a block: … kg? (target load set by an accepted proposal)
 
 ## Screens
 
-- **Dziś:** "Trening" with today's blocks (start, log, move, skip; done ones show their details and "Popraw wpis"), then "Rehabilitacja barku" as before. The 7-day strip shows the block tracks.
+- **Dziś:** "Trening" with today's blocks (start, log, move, skip; done ones show their details and "Popraw wpis"), then the day's rehab sessions ("Rehabilitacja barku", with "i łydki" on calf days). The 7-day strip shows the block tracks.
 - **Tydzień:** the planner, Monday to Sunday with ‹ › for other weeks; the week's runs, climbs, km and the full-week bonus. Each day: the rehab line (automatic), the blocks with a "⋯" menu (start or log, move to another day of that week or a week later, skip or restore, remove), "Dodaj blok".
 - **Wpis** (page, opened from Dziś, Tydzień or Dziennik; the tab it came from stays selected): the form for one block entry. "Dodaj trening spoza planu" in Dziennik opens it with a day and a block to choose.
 - **Więcej → Bloki treningowe:** "Mój tydzień" (remove and add blocks per weekday, back to the start week) and the library by track (edit, copy, delete own, back to the start version, new block).
 - **Blok** (editor page): name, track, how it's logged, description; minutes and target km for untimed blocks; for timed blocks the gap between exercises, rounds and the rest between them, and the exercises (type, sets, seconds or reps, rest, notes; reorder, remove, add from the catalogue).
 - **Dziennik:** block entries with their details and points, the full-week bonus, a link back into each entry.
-- **Postęp:** "Droga do 7c", this week's runs, climbs, km and the bonus, total km, climbs and full weeks; the points table lists the blocks.
-
-## Next (stage 1b)
-
-Multi-week phases (etapy) and automatic progression, built on the logged blocks: training paces from the 5 km test, finger loads, push-up reps.
+- **Postęp** ("Droga do 7c i 1:20"): the two level cards, training paces, this week's runs, climbs, km and the bonus, totals, challenges, records, the climbing and running paths, charts, badges, weight and the points table.

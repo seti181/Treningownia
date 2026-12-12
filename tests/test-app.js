@@ -126,6 +126,7 @@ async function open(browser, o) {
     check('4 no results: message', /Brak ćwiczeń/.test(await page.textContent('#atlas-empty')) && (await page.isVisible('#atlas-empty')));
     await page.click('#atlas-x'); await page.clock.runFor(100);
     check('4 clear: everything back, 13 category chips', (await shown()).length > 50 && (await page.locator('#tab-atlas .chips li:not([hidden])').count()) === 13);
+    check('4 no weight logged: the card says how much less than your weight the scale shows', (await page.textContent('.card[data-id="kolka-z-nogami"] dd[data-arms]')) === 'Waga pod stopami: 30 → 50 kg mniej, niż ważysz');
     await page.click('[data-ex="kolka-z-nogami"]'); await page.clock.runFor(1500);
     check('4 single exercise from the atlas opens the player', (await page.textContent('#pl-ex')) === 'Ćwiczenie z atlasu' && /Podciąganie na kółkach/.test(await page.textContent('#pl-name')));
     await page.screenshot({ path: OUT + 'v2-30-single.png' });
@@ -256,6 +257,14 @@ async function open(browser, o) {
     // po odświeżeniu dane są; restart z czyszczeniem historii nie rusza wagi
     await page.reload(); await page.clock.runFor(400);
     ok('po odświeżeniu: wiersz z wagą', /66,1/.test(await txt('.wq.is-set')));
+    // waga pod stopami w rehabilitacji barku liczy się z zapisanej wagi
+    await go(page, 'atlas');
+    ok('Atlas: wskazanie wagi pod stopami z zapisanej wagi', (await txt('.card[data-id="lopatkowe-podparte"] dd[data-arms]')) === 'Waga pod stopami 34 → 21 kg', await txt('.card[data-id="lopatkowe-podparte"] dd[data-arms]'));
+    await page.click('[data-ex="lopatkowe-podparte"]'); await page.clock.runFor(1500);
+    ok('odtwarzacz: to samo wskazanie', /Waga pod stopami 34 → 21 kg/.test(await txt('#pl-note')), await txt('#pl-note'));
+    await page.click('[data-pl="exit"]'); await page.click('[data-pl="quit"]'); await page.clock.runFor(200);
+    await go(page, 'postep');
+    ok('próg fazy: to samo wskazanie co ostatnia dawka', /waga pod stopami ok\. 34 kg/.test(await txt('.gates')), await txt('.gates'));
     await go(page, 'plan');
     await page.check('#rs-wipe'); await page.click('[data-act="restart-ask"]');
     ok('potwierdzenie mówi o wadze i blokach', /Pomiary wagi i bloki treningowe zostają/.test(await txt('.confirm')));
