@@ -90,9 +90,12 @@ const tap = async (page, q) => { await page.click(q); await page.clock.runFor(20
   // 5) po przeładowaniu plan dnia zostaje
   await page.reload(); await page.clock.runFor(300);
   await go(page, 'tydzien');
-  ok('5 after reload: Thursday light + calf, Friday strength + calf, Saturday strength', (await rows(page, THU).count()) === 2 && (await rows(page, FRI).count()) === 2 &&
-    (await rows(page, SAT).count()) === 1 && /Bark: siła/.test(await t(`#wk-${SAT}`)));
   const end = await st();
+  // szczegóły na wypadek rzadkiego błędu w CI (13.12.2026): liczby wierszy, zapisane zmiany dnia i dzień w aplikacji
+  const why = [THU, FRI, SAT].map(d => d.slice(8)) + ' rows ' + [await rows(page, THU).count(), await rows(page, FRI).count(), await rows(page, SAT).count()]
+    + ' | rdays ' + JSON.stringify(end && end.rdays) + ' | now ' + (await page.evaluate(() => new Date().toString()));
+  ok('5 after reload: Thursday light + calf, Friday strength + calf, Saturday strength', (await rows(page, THU).count()) === 2 && (await rows(page, FRI).count()) === 2 &&
+    (await rows(page, SAT).count()) === 1 && /Bark: siła/.test(await t(`#wk-${SAT}`)), why);
   await o.ctx.close();
 
   // 6) 320 px i ciemny motyw: Dziś i Tydzień z otwartym menu i listą Dodaj
