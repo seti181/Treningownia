@@ -87,16 +87,18 @@ const tap = async (page, q) => { await page.click(q); await page.clock.runFor(20
   ok('4 Friday back: strength two days in a row (Pt i So) is flagged', /Siła barku dwa dni z rzędu \(Pt i So\)/.test(await t('#tydzien-in')));
   await page.screenshot({ path: OUT + 'rd-04-tydzien.png', fullPage: true });
 
-  // 5) po przeładowaniu plan dnia zostaje
-  await page.reload(); await page.clock.runFor(300);
-  await go(page, 'tydzien');
+  // 5) zapis: to, co aplikacja zapisała, otwarte od nowa daje ten sam plan dnia. Nowa karta z zapisanym stanem, nie przeładowanie:
+  // w CI (13.12.2026) przeładowanie po długim teście gubiło localStorage kontekstu testowego (trzymany w pamięci), aplikacja nic nie traciła.
   const end = await st();
-  // szczegóły na wypadek rzadkiego błędu w CI (13.12.2026): liczby wierszy, zapisane zmiany dnia i dzień w aplikacji
-  const why = [THU, FRI, SAT].map(d => d.slice(8)) + ' rows ' + [await rows(page, THU).count(), await rows(page, FRI).count(), await rows(page, SAT).count()]
-    + ' | rdays ' + JSON.stringify(end && end.rdays) + ' | now ' + (await page.evaluate(() => new Date().toString()));
-  ok('5 after reload: Thursday light + calf, Friday strength + calf, Saturday strength', (await rows(page, THU).count()) === 2 && (await rows(page, FRI).count()) === 2 &&
-    (await rows(page, SAT).count()) === 1 && /Bark: siła/.test(await t(`#wk-${SAT}`)), why);
   await o.ctx.close();
+  {
+    const r = await open(b, { time: new Date(2026, 11, 3, 18, 0), seed: end });
+    await go(r.page, 'tydzien');
+    const why = 'rows ' + [await rows(r.page, THU).count(), await rows(r.page, FRI).count(), await rows(r.page, SAT).count()] + ' | rdays ' + JSON.stringify(end && end.rdays);
+    ok('5 saved and opened again: Thursday light + calf, Friday strength + calf, Saturday strength', (await rows(r.page, THU).count()) === 2 && (await rows(r.page, FRI).count()) === 2 &&
+      (await rows(r.page, SAT).count()) === 1 && /Bark: siła/.test(await r.t(`#wk-${SAT}`)), why);
+    await r.ctx.close();
+  }
 
   // 6) 320 px i ciemny motyw: Dziś i Tydzień z otwartym menu i listą Dodaj
   for (const [name, c] of [['small', { viewport: { width: 320, height: 640 } }], ['dark', { colorScheme: 'dark' }]]) {
