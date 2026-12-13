@@ -276,7 +276,7 @@ function pullInfo(st, b) {
 function pullPathHTML(st) {
   const n = BL.PULL.length, on = !!st.rehabDone, lv = on ? BL.pullLv(st) : 0;
   let h = `<section class="card pull-path${on ? '' : ' is-locked'}" id="droga" aria-labelledby="droga-h" style="--c:var(${TR.sila.c})"><h2 class="ch-t" id="droga-h">Droga do podciągania jednorącz</h2>`;
-  if (!on) h += `<p class="lib-sum">Po rehabilitacji barku: ${n} poziomów na kółkach, od podstawy do podciągania jednorącz. Bloki pojawią się po przycisku „Koniec rehabilitacji”.</p>`;
+  if (!on) h += `<p class="lib-sum">Po rehabilitacji barku: ${n} poziomów na drążku, od podstawy do podciągania jednorącz. Bloki pojawią się po przycisku „Koniec rehabilitacji”.</p>`;
   else {
     const L = BL.PULL[lv - 1], m = BL.pullMain(st, L), stop = BL.pullPause(st);
     h += `<p class="lib-sum">Teraz: <b>poziom ${lv}, ${esc(L.name.toLowerCase())}</b>.${lv < n && m ? ' Następny poziom zaproponuję, gdy w dwóch treningach z rzędu zrobisz ' + esc(BL.pullGoal(m)) + ' (licznik w odtwarzaczu), z wysiłkiem do 7 i bólem barku do 2.' : lv === n ? ' To ostatni poziom.' : ''}` +

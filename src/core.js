@@ -319,22 +319,19 @@ function render(ex, time, uid, opts) {
         break;
       }
       case 'bar': segN(pr.a, pr.b, pr.w || 4.5, 'bar', 10); break;
-      case 'band': segN(pt(s, pr.a), pt(s, pr.b), 3, 'band', 6); break;
+      // k: 'towel' = ręcznik przewieszony przez drążek (grubszy, kolor ręcznika)
+      case 'band': segN(pt(s, pr.a), pt(s, pr.b), pr.k === 'towel' ? 6 : 3, pr.k === 'towel' ? 'towel' : 'band', 6); break;
       case 'cable': segN(pt(s, pr.a), pt(s, pr.b), 1.6, 'cable', 4); break;
       case 'pulley': { const q = pj(pr.at); back.push({ d: q[2], s: `<circle cx="${F(q[0])}" cy="${F(q[1])}" r="6" class="metal"/>` }); break; }
       case 'rings': {
         // Kółka gimnastyczne: pas z góry (poza kadrem) do kółka, kółko trzymane w dłoni.
-        // free: 'l' | 'r' = to kółko wisi puste (podciąganie jednorącz); link: { side, len, k: 'towel' | 'band' } = dłoń trzyma
-        // ręcznik albo gumę przewieszoną przez kółko, len cm niżej (podciąganie nierówne, z gumą).
         for (const side of [1, -1]) {
-          const sd = side > 0 ? 'l' : 'r', lk = pr.link && pr.link.side === sd ? pr.link : null;
           const anchor = [side * pr.x, pr.y + 320, pr.z || 0];
-          const H = pr.free === sd ? [side * pr.x, pr.y, pr.z || 0] : side > 0 ? s.la.H : s.ra.H;
+          const H = side > 0 ? s.la.H : s.ra.H;
           const u = norm(sub(anchor, H));
           let v = sub(s.fwd, mul(u, dot(s.fwd, u)));
           v = len(v) < 1e-3 ? perp(u) : norm(v);
-          const r = 6.5, C = add(H, mul(u, lk ? lk.len + r : 3.5));
-          if (lk) segN(H, add(C, mul(u, -r)), lk.k === 'band' ? 3 : 6, lk.k === 'band' ? 'band' : 'towel', 5);
+          const r = 6.5, C = add(H, mul(u, 3.5));
           const pts = [];
           for (let k = 0; k < 18; k++) { const a = k / 18 * Math.PI * 2; pts.push(add(C, add(mul(u, Math.cos(a) * r), mul(v, Math.sin(a) * r)))); }
           const qc = pj(C);
@@ -1292,83 +1289,90 @@ MOVES.push(
   }
 );
 
-// ---------- droga do podciągania jednorącz (po rehabilitacji, kółka) ----------
-// RG: zwis na kółkach; root = [x, y, z] (ciało idzie pod rękę, która ciągnie), lA/rA: dłoń na kółku (IK) albo ręka wolna (FK),
-// nogi luźno, lekko w przód (jak w HB: kostki 84 cm pod biodrami).
-const RY = 230;
-const RG = (root, sc, lA, rA) => P({
-  root, scap: { l: sc, r: sc }, head: [0, 1, 0.06], lA, rA,
-  lL: { ik: [root[0] + 9, root[1] - 84, 6], pole: [0.1, 0, 1] }, rL: { ik: [root[0] - 9, root[1] - 84, 6], pole: [-0.1, 0, 1] },
-  lF: [0.1, -0.5, 0.85], rF: [-0.1, -0.5, 0.85]
+// ---------- droga do podciągania jednorącz (po rehabilitacji): drążek w futrynie (owner, 13.12.2026) ----------
+// Podciąganie na drążku, nie na kółkach; kółka zostają do pchania i core. Drążek na 212 cm (DBY), nogi ugięte w tył jak w DB.
+// BG: zwis na drążku; root = [x, y, z] (ciało idzie pod rękę, która ciągnie), lA/rA: dłoń na drążku albo na ręczniku/gumie (IK),
+// albo ręka wolna (FK). Wysokości: zwis 105, łokcie 90° 123, broda nad drążkiem 152 (jak pullSeq).
+const BG = (root, sc, lA, rA) => P({
+  root, scap: { l: sc, r: sc }, head: [0, 1, 0.08], lA, rA,
+  lL: KNEES_BACK.l, rL: flip(KNEES_BACK.l), lF: KNEES_BACK.f, rF: mirror(KNEES_BACK.f)
 });
-const ON = (x, y, pole) => ({ ik: [x, y == null ? RY : y, 0], pole: pole || (x > 0 ? [0.6, -0.6, 0.5] : [-0.6, -0.6, 0.5]) });
+const ON = (x, y, pole) => ({ ik: [x, y == null ? DBY : y, 0], pole: pole || (x > 0 ? [1, -0.5, 0.3] : [-1, -0.5, 0.3]) });
 const FREE_ARM = { a: [-0.15, -0.95, 0.25], b: [0.75, 0.55, 0.3] }; // prawa ręka luźno na klatce
-const RINGS = (o) => Object.assign({ t: 'rings', x: 28, y: RY, z: 0, vis: 26 }, o || {});
-const R_HANG = RG([0, 124, 0], [-3, -1], ON(28), ON(-28));
+const B_HANG = BG([0, 105, 0], [-3, -1], ON(26), ON(-26));
+const B_BOX = { t: 'box', c: [0, 22, -34], h: [20, 22, 15] }; // krzesło albo skrzynka za plecami: wejście na górę
+// negatyw: na górze ze skrzynki, opuszczanie do zwisu, skok cięciem z powrotem na górę
+const negSeq = (top, bottom, sec, badge) => [
+  { p: top, h: 0.6 },
+  { p: bottom, m: sec, h: 0.5, glow: 1, mbadge: badge },
+  { p: top, m: 0.7, h: 0.1, cut: true }
+];
 MOVES.push(
   {
-    id: 'podciag-podchwyt', dose: '2 × 5–8', load: 'Masa ciała · poziom 2',
-    cam: { az: 35, el: 8 }, props: [RINGS({ x: 22 }), { t: 'glow', at: 'lLat' }],
-    seq: [
-      { p: RG([0, 124, 0], [-3, -1], ON(22, RY, [0.25, -0.6, 0.8]), ON(-22, RY, [-0.25, -0.6, 0.8])), h: 0.4 },
-      { p: RG([0, 170, 0], [-2, -2], ON(22, RY, [0.25, -0.6, 0.8]), ON(-22, RY, [-0.25, -0.6, 0.8])), m: 1.1, h: 0.3, glow: 1 },
-      { p: RG([0, 124, 0], [-3, -1], ON(22, RY, [0.25, -0.6, 0.8]), ON(-22, RY, [-0.25, -0.6, 0.8])), m: 1.4, h: 0.3 }
-    ]
+    id: 'dr-lopatkowe', dose: '2 × 8', load: 'Masa ciała · poziom 1',
+    cam: { az: 25, el: 8 },
+    props: [...DOOR, { t: 'arrow', at: 'lS', off: [0, 6, -9], dir: [0, -1, 0], len: 11 }, { t: 'glow', at: 'lArm' }],
+    seq: [{ p: D_PAS, h: 0.4 }, { p: D_ACT, m: 0.8, h: 0.5, eff: 1, glow: 1 }, { p: D_PAS, m: 1.0, h: 0.3 }]
+  },
+  {
+    id: 'dr-negatywy', dose: '2 × 3', load: 'Opuszczanie 3–5 s · poziom 1',
+    cam: { az: 25, el: 8 }, props: [...DOOR, B_BOX, { t: 'glow', at: 'lLat' }],
+    seq: negSeq(BG([0, 152, 0], [-2, -2], ON(28), ON(-28)), BG([0, 105, 0], [-3, -1], ON(28), ON(-28)), 4.0, 'OPUSZCZAJ 3–5 s'),
+    rep: 1
   },
   {
     id: 'podciag-zawis-gora', dose: '3 × 5 s', load: 'Masa ciała · poziom 3',
-    cam: { az: 25, el: 8 }, props: [RINGS(), { t: 'glow', at: 'lLat' }],
-    seq: [{ p: R_HANG, h: 0.4 }, { p: RG([0, 170, 0], [-2, -2], ON(28), ON(-28)), m: 1.1, h: 2.6, glow: 1, eff: 1, badge: 'TRZYMAJ' }, { p: R_HANG, m: 1.6, h: 0.3 }]
+    cam: { az: 50, el: 8 }, props: [...DOOR, { t: 'glow', at: 'lLat' }],
+    seq: [{ p: B_HANG, h: 0.4 }, { p: BG([0, 152, 0], [-2, -2], ON(26), ON(-26)), m: 1.1, h: 2.6, glow: 1, eff: 1, badge: 'TRZYMAJ' }, { p: B_HANG, m: 1.6, h: 0.3 }]
   },
   {
     id: 'podciag-zawis-90', dose: '3 × 5 s', load: 'Masa ciała · poziom 3',
-    cam: { az: 25, el: 8 }, props: [RINGS(), { t: 'glow', at: 'lLat' }],
-    seq: [{ p: R_HANG, h: 0.4 }, { p: RG([0, 141, 0], [-2, -1], ON(28), ON(-28)), m: 0.9, h: 2.6, glow: 1, eff: 1, badge: 'ŁOKCIE 90°' }, { p: R_HANG, m: 1.3, h: 0.3 }]
+    cam: { az: 50, el: 8 }, props: [...DOOR, { t: 'glow', at: 'lLat' }],
+    seq: [{ p: B_HANG, h: 0.4 }, { p: BG([0, 123, 0], [-2, -1], ON(26), ON(-26)), m: 0.9, h: 2.6, glow: 1, eff: 1, badge: 'ŁOKCIE 90°' }, { p: B_HANG, m: 1.3, h: 0.3 }]
   },
   {
+    // chwyt szeroko, przy samej futrynie (słupki na ±48)
     id: 'podciag-lucznik', dose: '4 × 3–5 na rękę', load: 'Masa ciała · poziom 4',
-    cam: { az: 62, el: 8 }, props: [RINGS({ x: 55 }), { t: 'glow', at: 'lLat' }],
+    cam: { az: 62, el: 8 }, props: [...DOOR, { t: 'glow', at: 'lLat' }],
     seq: [
-      { p: RG([0, 136, 0], [-3, -1], ON(55, RY, [0.5, -0.8, 0.3]), ON(-55, RY, [-0.5, -0.8, 0.3])), h: 0.4 },
-      { p: RG([22, 166, 0], [-2, -2], ON(55, RY, [0.5, -0.8, 0.3]), ON(-55, RY, [-0.3, -0.9, 0.3])), m: 1.2, h: 0.35, glow: 1, badge: 'CIĄGNIE LEWA' },
-      { p: RG([0, 136, 0], [-3, -1], ON(55, RY, [0.5, -0.8, 0.3]), ON(-55, RY, [-0.5, -0.8, 0.3])), m: 1.5, h: 0.3 }
+      { p: BG([0, 112, 0], [-3, -1], ON(43, DBY, [0.6, -0.7, 0.3]), ON(-43, DBY, [-0.6, -0.7, 0.3])), h: 0.4 },
+      { p: BG([19, 148, 0], [-2, -2], ON(43, DBY, [0.6, -0.7, 0.3]), ON(-43, DBY, [-0.3, -0.9, 0.3])), m: 1.2, h: 0.35, glow: 1, badge: 'CIĄGNIE LEWA' },
+      { p: BG([0, 112, 0], [-3, -1], ON(43, DBY, [0.6, -0.7, 0.3]), ON(-43, DBY, [-0.6, -0.7, 0.3])), m: 1.5, h: 0.3 }
     ]
   },
   {
+    // ręcznik przewieszony przez drążek, prawa dłoń 30 cm niżej
     id: 'podciag-nierowne', dose: '4 × 3–5 na rękę', load: 'Masa ciała · poziom 5',
-    cam: { az: 55, el: 8 }, props: [RINGS({ x: 26, link: { side: 'r', len: 27, k: 'towel' } }), { t: 'glow', at: 'lLat' }],
+    cam: { az: 55, el: 8 }, props: [...DOOR, { t: 'band', a: [-26, DBY, 0], b: 'rH', k: 'towel' }, { t: 'glow', at: 'lLat' }],
     seq: [
-      { p: RG([4, 124, 0], [-3, -1], ON(26), ON(-26, 200, [-0.6, -0.5, 0.4])), h: 0.4 },
-      { p: RG([7, 168, 0], [-2, -2], ON(26), ON(-26, 200, [-0.4, 0.2, -0.9])), m: 1.2, h: 0.35, glow: 1 },
-      { p: RG([4, 124, 0], [-3, -1], ON(26), ON(-26, 200, [-0.6, -0.5, 0.4])), m: 1.5, h: 0.3 }
+      { p: BG([4, 106, 0], [-3, -1], ON(26), ON(-26, 182, [-0.6, -0.5, 0.4])), h: 0.4 },
+      { p: BG([7, 150, 0], [-2, -2], ON(26), ON(-26, 182, [-0.4, 0.2, -0.9])), m: 1.2, h: 0.35, glow: 1 },
+      { p: BG([4, 106, 0], [-3, -1], ON(26), ON(-26, 182, [-0.6, -0.5, 0.4])), m: 1.5, h: 0.3 }
     ]
   },
   {
+    // guma zaczepiona o drążek, wolna ręka ściąga ją w dół
     id: 'podciag-1r-guma', dose: '4 × 2–3 na rękę', load: 'Guma w wolnej ręce · poziom 6',
-    cam: { az: 50, el: 8 }, props: [RINGS({ x: 24, link: { side: 'r', len: 44, k: 'band' } }), { t: 'glow', at: 'lLat' }],
+    cam: { az: 50, el: 8 }, props: [...DOOR, { t: 'band', a: [-24, DBY, 0], b: 'rH' }, { t: 'glow', at: 'lLat' }],
     seq: [
-      { p: RG([8, 124, 0], [-3, -1], ON(22), ON(-24, 183, [-0.7, -0.4, 0.4])), h: 0.4 },
-      { p: RG([8, 170, 0], [-2, -2], ON(22), ON(-24, 183, [-0.4, 0.2, -0.9])), m: 1.3, h: 0.3, glow: 1 },
-      { p: RG([8, 124, 0], [-3, -1], ON(22), ON(-24, 183, [-0.7, -0.4, 0.4])), m: 1.6, h: 0.3 }
+      { p: BG([8, 106, 0], [-3, -1], ON(22), ON(-24, 165, [-0.7, -0.4, 0.4])), h: 0.4 },
+      { p: BG([8, 152, 0], [-2, -2], ON(22), ON(-24, 165, [-0.4, 0.2, -0.9])), m: 1.3, h: 0.3, glow: 1 },
+      { p: BG([8, 106, 0], [-3, -1], ON(22), ON(-24, 165, [-0.7, -0.4, 0.4])), m: 1.6, h: 0.3 }
     ]
   },
   {
     id: 'negatyw-1r', dose: '3 × 1 na rękę', load: 'Opuszczanie 5 s · poziom 6',
-    cam: { az: 40, el: 8 }, props: [RINGS({ x: 22, free: 'r' }), { t: 'glow', at: 'lLat' }],
-    seq: [
-      { p: RG([9, 170, 0], [-2, -2], ON(22), FREE_ARM), h: 0.6 },
-      { p: RG([9, 124, 0], [-3, -1], ON(22), FREE_ARM), m: 5.0, h: 0.5, glow: 1, mbadge: 'OPUSZCZAJ 5 s' },
-      { p: RG([9, 170, 0], [-2, -2], ON(22), FREE_ARM), m: 0.7, h: 0.1, cut: true }
-    ],
+    cam: { az: 40, el: 8 }, props: [...DOOR, B_BOX, { t: 'glow', at: 'lLat' }],
+    seq: negSeq(BG([9, 152, 0], [-2, -2], ON(22), FREE_ARM), BG([9, 106, 0], [-3, -1], ON(22), FREE_ARM), 5.0, 'OPUSZCZAJ 5 s'),
     rep: 1
   },
   {
     id: 'podciag-1r', dose: '5 × 1–3 na rękę', load: 'Masa ciała · poziom 7',
-    cam: { az: 40, el: 8 }, props: [RINGS({ x: 22, free: 'r' }), { t: 'glow', at: 'lLat' }],
+    cam: { az: 40, el: 8 }, props: [...DOOR, { t: 'glow', at: 'lLat' }],
     seq: [
-      { p: RG([9, 124, 0], [-3, -1], ON(22), FREE_ARM), h: 0.4 },
-      { p: RG([9, 170, 0], [-2, -2], ON(22), FREE_ARM), m: 1.3, h: 0.3, glow: 1 },
-      { p: RG([9, 124, 0], [-3, -1], ON(22), FREE_ARM), m: 1.6, h: 0.3 }
+      { p: BG([9, 106, 0], [-3, -1], ON(22), FREE_ARM), h: 0.4 },
+      { p: BG([9, 152, 0], [-2, -2], ON(22), FREE_ARM), m: 1.3, h: 0.3, glow: 1 },
+      { p: BG([9, 106, 0], [-3, -1], ON(22), FREE_ARM), m: 1.6, h: 0.3 }
     ]
   }
 );

@@ -460,8 +460,9 @@ const TEMPO_NAMES = { s: 'Wolno', m: 'Średnio', f: 'Szybko' };
 const TEMPO_BASE = { s: [3, 3], m: [2, 2], f: [1, 1] };
 const RAISE = { s: [1, 1, 3], m: [1, 0.5, 2], f: [0.5, 0.5, 1] };
 const BLOK = { s: [3, 1, 2, 1], m: [2, 1, 2, 1], f: [1, 0.5, 2, 0.5] };
-// negatyw jednorącz: opuszczanie 5 s w tempie średnim (droga do podciągania jednorącz)
-const RHYTHMS = { negatywy: { s: [5, 3], m: [4, 3], f: [3, 3] }, 'negatyw-1r': { s: [6, 3], m: [5, 3], f: [4, 3] }, 'pompki-blok': BLOK, 'pompki-blok-plus': BLOK };
+// negatywy na drążku: jak negatywy z planu; negatyw jednorącz: opuszczanie 5 s w tempie średnim (droga do podciągania jednorącz)
+const NEG = { s: [5, 3], m: [4, 3], f: [3, 3] };
+const RHYTHMS = { negatywy: NEG, 'dr-negatywy': NEG, 'negatyw-1r': { s: [6, 3], m: [5, 3], f: [4, 3] }, 'pompki-blok': BLOK, 'pompki-blok-plus': BLOK };
 ['lydka-2n', 'lydka-2n-ugiete', 'lydka-2s', 'lydka-2s-ugiete', 'lydka-1n', 'lydka-1n-ugiete', 'lydka-1s', 'lydka-1s-ugiete', 'lydka-plecak', 'lydka-siedzac']
   .forEach(id => { RHYTHMS[id] = RAISE; });
 const rhythm = (exId, t) => (hasOwn(RHYTHMS, exId) ? RHYTHMS[exId] : TEMPO_BASE)[TEMPOS.indexOf(t) >= 0 ? t : 'm'].slice();
