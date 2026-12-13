@@ -192,6 +192,19 @@ check('record: hardest OS or flash beaten', cr.events.some(e => e.id === 'os' &&
 const clean2 = S.sanitize(JSON.parse(JSON.stringify(cl)), MON);
 check('route list survives sanitize, bad routes dropped', S.canon(clean2.blog) === S.canon(cl.blog) && !S.sanitize({ blog: { [MON]: { c1: Object.assign({}, cl.blog[MON].c1, { rl: [{ g: '9z', s: 'os' }, { g: '6a', s: 'xx' }] }) } } }, MON).blog[MON].c1.rl);
 
+// powtórzenia policzone w odtwarzaczu: zapis we wpisie, walidacja, widok w dzienniku
+const rp = PL.defaults(MON), pomp = BL.getBlock(rp, 'sila-pompki');
+const rpIn = [{ ex: 'pompka-klasyczna', n: [12, 11, null, 9] }];
+BL.logBlock(rp, MON, 'p1', pomp, { dur: 900, reps: rpIn }, at(1));
+rpIn[0].n[0] = 99;
+check('counted reps go into the entry as a copy', JSON.stringify(rp.blog[MON].p1.reps) === '[{"ex":"pompka-klasyczna","n":[12,11,null,9]}]');
+check('counted reps survive sanitize', S.canon(S.sanitize(JSON.parse(JSON.stringify(rp)), MON).blog) === S.canon(rp.blog));
+const rpBad = S.sanitize(JSON.parse('{"blog":{"' + MON + '":{"p1":{"b":"sila-pompki","t":"sila","kind":"timed","name":"Pompki","done":true,"at":1,"reps":[{"ex":"pompka-klasyczna","n":[12.4,-1,"5",null,600]},{"ex":"constructor","n":[5]},{"ex":"pompka-plus","n":"12"},{"ex":"pompka-plus","n":[null]}]},"p2":{"b":"sila-pompki","t":"sila","kind":"timed","name":"Pompki","done":true,"at":1,"reps":[{"ex":"pompka-plus","n":[null,null]}]}}}}'), MON);
+check('sanitize: counted reps keep whole numbers only, no prototype ids, nothing when nothing was counted', JSON.stringify(rpBad.blog[MON].p1.reps) === '[{"ex":"pompka-klasyczna","n":[12,null,null,null,null]},{"ex":"pompka-plus","n":[null]}]' && !('reps' in rpBad.blog[MON].p2), JSON.stringify(rpBad.blog[MON]));
+require('../src/views.js'); require('../src/blocks-views.js');
+const rpLine = String(globalThis.VIEWS.entryDetail(rp.blog[MON].p1, rp, MON));
+check('journal line: exercise name and reps per set, a dash for a set not counted', /Pompka 12, 11, –, 9/.test(rpLine), rpLine);
+
 // chwytotablica: obciążenie, procent wagi, propozycje, rekord
 const hb = PL.defaults(MON), hg = id => BL.getBlock(hb, id);
 check('hang: block palce-20 has a 20 mm hold', BL.hangOf(hg('palce-20')).mm === 20 && !BL.hangOf(hg('sila-pompki')));
@@ -392,4 +405,71 @@ const delBk = S.readBackup(JSON.stringify({ app: 'treningownia', format: 1, expo
 check('backup import: a file with deletion markers would remove 2 items, and says so', S.lossOf(mine, S.merge(mine, delBk.state)) === 2);
 const ownBk = S.readBackup(JSON.stringify(S.backup(mine, 3000)), PD);
 check('backup import: your own backup removes nothing', S.lossOf(mine, S.merge(mine, ownBk.state)) === 0);
+
+// palce z progresją (owner, 13.12.2026): 7/3, długie zwisy, otwarty chwyt, hantle, jednorącz po rehabilitacji
+const fp = PL.defaults(MON), fg = id => BL.getBlock(fp, id), fHas = id => BL.allBlocks(fp).some(b => b.id === id);
+check('fingers: new blocks in the library while rehab is on, one-arm hangs hidden', ['palce-73', 'palce-dlugie', 'palce-otwarty', 'palce-hantle'].every(fHas) && !fHas('palce-jednoracz'));
+check('fingers: no added weight on any built-in hang (rehab rule)', BL.BUILTIN.every(b => (b.items || []).every(i => !(BL.HANG_MM[i.ex] && i.kg > 0))));
+const f73 = fg('palce-73'), f73s = PL.steps(BL.sessionOf(f73, 'k')), f73w = f73s.filter(s => s.k === 'work' && s.b.ex === 'zwis-20');
+check('7/3: 3 sets of 6 hangs, 7 s on and 3 s off, 3 min between sets', f73w.length === 18 && f73w.every(s => s.dur === 7) && f73s.filter(s => s.short).length === 15 && f73s.filter(s => s.short).every(s => s.dur === 3)
+  && f73s.filter(s => s.k === 'rest' && !s.short && s.b.ex === 'zwis-20').map(s => s.dur).join() === '180,180' && f73w[7].set === 2 && f73w[7].h === 2 && f73w[7].hs === 6);
+check('7/3: block time from the hangs (13 min) and the dose line', BL.blockMinutes(f73) === 13 && PL.dose(f73.items[1]) === '3 × 6 × 7/3 s', BL.blockMinutes(f73) + ' ' + PL.dose(f73.items[1]));
+const fdl = fg('palce-dlugie'), fot = fg('palce-otwarty'), fha = fg('palce-hantle');
+check('long hangs 4 × 20 s and open hand 6 × 10 s on 20 mm', fdl.items.some(i => i.ex === 'zwis-20' && i.hold === 20 && i.sets === 4) && BL.hangOf(fot).mm === 20 && BL.hangOf(fot).x.ex === 'zwis-otwarty-20');
+check('dumbbells: one hand at a time, starting weights, dose line with kg', fha.items.filter(i => i.kind === 'reps').every(i => PL.sidesOf(i) && PL.sidesOf(i).join() === 'Lewa,Prawa' && i.kg > 0) && PL.dose(fha.items[1]) === '3 × 12–15 · 8 kg' && !BL.hangOf(fha));
+fp.rehabDone = MON;
+const f1r = fg('palce-jednoracz'), f1s = PL.steps(BL.sessionOf(f1r, 'k')), f1w = f1s.filter(s => s.k === 'work' && s.b.ex === 'zwis-1r');
+check('one-arm hangs: unlocked after rehab, left then right with a 10 s switch', fHas('palce-jednoracz') && f1w.length === 10 && f1w[0].sd === 0 && f1w[1].sd === 1 && f1s.filter(s => s.sw).length === 5 && f1s.filter(s => s.sw).every(s => s.dur === PL.SWITCH) && BL.blockMinutes(f1r) === 14, BL.blockMinutes(f1r) + ' min');
+fp.rehabDone = null;
+// propozycje: dwa lekkie treningi (wysiłek do 6, ból do 2) → jeden krok
+const fx = (id, n, data, from) => { const s = PL.defaults(MON); s.rehabDone = from || null; for (let i = 0; i < n; i++) BL.logBlock(s, PL.addDays(MON, i * 2), 'f' + i, BL.getBlock(s, id), Object.assign({ rpe: 5, pain: 0 }, data || {}), at(i + 1)); return s; };
+const fprop = (s, id) => BL.proposals(s, PL.addDays(MON, 6)).find(p => p.block === id && /^palce/.test(p.id));
+let fs = fx('palce-73', 2, { kg: -10, mm: 20 }), fq = fprop(fs, 'palce-73');
+check('7/3 with weight off: 2 kg less off first', fq && fq.edit.kg === -8 && fq.edit.sets == null, fq && fq.text);
+fs = fx('palce-73', 2, { kg: 0, mm: 20 }); fq = fprop(fs, 'palce-73');
+check('7/3 at full weight: one more set (4 instead of 3)', fq && fq.edit.sets === 4 && fq.id === 'palce:palce-73:sets:zwis-20:4' && /^4 serie zamiast 3/.test(fq.text), fq && fq.id);
+BL.applyProposal(fs, fq, PL.addDays(MON, 6), at(50));
+check('7/3 accepted: the block has 4 sets now, 6 hangs each', BL.getBlock(fs, 'palce-73').items[1].sets === 4 && BL.getBlock(fs, 'palce-73').items[1].rep === 6);
+const f5 = PL.defaults(MON); f5.blocks = { 'palce-73': Object.assign(JSON.parse(JSON.stringify(f73)), { at: at(0) }) }; f5.blocks['palce-73'].items[1].sets = 5;
+[0, 1].forEach(i => BL.logBlock(f5, PL.addDays(MON, i * 2), 'f' + i, BL.getBlock(f5, 'palce-73'), { rpe: 5, kg: 0, mm: 20 }, at(i + 1)));
+fq = fprop(f5, 'palce-73');
+check('7/3 at 5 sets: on to 15 mm with 3 sets', fq && fq.edit.ex === 'zwis-15' && fq.edit.sets === 3 && fq.edit.kg === null, fq && fq.text);
+fs = fx('palce-dlugie', 2, { kg: 0, mm: 20 }); fq = fprop(fs, 'palce-dlugie');
+check('long hangs: +5 s (25 instead of 20)', fq && fq.edit.hold === 25, fq && fq.text);
+fs = fx('palce-otwarty', 2, { kg: 0, mm: 20 }); fq = fprop(fs, 'palce-otwarty');
+check('open hand: +2 s first, then on to the 15 mm open hang', fq && fq.edit.hold === 12 && BL.NEXT_MM['zwis-otwarty-20'] === 'zwis-otwarty-15' && !!BL.exOf('zwis-otwarty-15'));
+fs = fx('palce-jednoracz', 2, { kg: -30, mm: 20 }, MON); fq = fprop(fs, 'palce-jednoracz');
+check('one-arm: only less weight off (28 instead of 30 kg)', fq && fq.edit.kg === -28 && fq.edit.hold == null && fq.edit.sets == null, fq && fq.text);
+fs = fx('palce-jednoracz', 2, { kg: 0, mm: 20 }, MON);
+check('one-arm at full weight: no proposal (next step only with the owner)', !fprop(fs, 'palce-jednoracz'));
+PL.setWeight(fs, '2026-11-20', 70, at(0));
+BL.logBlock(fs, PL.addDays(MON, 5), 'f9', BL.getBlock(fs, 'palce-20'), { rpe: 5, kg: -10, mm: 20 }, at(9));
+const frec = BL.records(BL.entries(fs), fs).best.zwis20, fwk = BL.fingerWeeks(fs, PL.addDays(MON, 6), 1)[0];
+check('one-arm hangs (100% here) stay out of the 20 mm record and chart, two hands (86%) count', frec && frec.text === '86% wagi' && fwk.p20 === 86, JSON.stringify({ frec, fwk }));
+fs = fx('palce-73', 2, { rpe: 7, kg: 0, mm: 20 });
+check('7/3: effort 7 is not easy enough for a finger step', !fprop(fs, 'palce-73'));
+// hantle: cięższa po dwóch treningach z górną granicą w każdej serii (policzone), wysiłek do 7
+const reps2 = (a, b) => [{ ex: 'uginanie-palcow', n: a }, { ex: 'prostowanie-nadgarstka', n: b }];
+const wprop = s => BL.proposals(s, PL.addDays(MON, 6)).find(p => /^hantle/.test(p.id));
+fs = fx('palce-hantle', 2, { rpe: 7, reps: reps2([15, 15, 15], [15, 15]) }); fq = wprop(fs);
+check('dumbbells: top of the range in every set twice: 10,5 kg instead of 8 kg', fq && fq.edit.item === 1 && fq.edit.kg === 10.5 && fq.id === 'hantle:palce-hantle:uginanie-palcow:10.5' && /10,5 kg zamiast 8 kg/.test(fq.text), fq && fq.text);
+BL.applyProposal(fs, fq, PL.addDays(MON, 6), at(60));
+check('dumbbells accepted: the block holds 10,5 kg', BL.getBlock(fs, 'palce-hantle').items[1].kg === 10.5 && PL.dose(BL.getBlock(fs, 'palce-hantle').items[1]) === '3 × 12–15 · 10,5 kg');
+fs = fx('palce-hantle', 2, { rpe: 6, reps: reps2([15, 14, 15], [15, 14]) });
+check('dumbbells: 14 of 15 in a set means no step yet', !wprop(fs));
+fs = fx('palce-hantle', 2, { rpe: 8, reps: reps2([15, 15, 15], [15, 15]) });
+check('dumbbells: effort 8 means no step', !wprop(fs));
+fs = fx('palce-hantle', 2, { rpe: 6 });
+check('dumbbells: nothing counted, no step (the player has to count)', !wprop(fs));
+const fw2 = fx('palce-hantle', 2, { rpe: 6, reps: reps2([12, 12, 12], [15, 15]) }); fq = wprop(fw2);
+check('dumbbells: light weight steps by 1 kg (2 to 3 kg)', fq && fq.edit.item === 2 && fq.edit.kg === 3, fq && fq.text);
+// edytor: dawka nowego ćwiczenia z bloku startowego
+const fi = BL.itemFor('uginanie-palcow'), fj = BL.itemFor('zwis-1r');
+check('editor: a new exercise gets the start dose (one hand, weight, 7/3 …)', fi.kind === 'reps' && fi.kg === 8 && fi.side === BL.ONE_HAND && fj.side === BL.ONE_HAND && BL.itemFor('zwis-20').kind === 'hold' && BL.itemFor('nie-ma') === null);
+// walidacja: zwisy w serii i ciężar przeżywają sanitize, śmieci odpadają
+const fcl = S.sanitize({ blocks: { u9: { id: 'u9', name: 'Moje 7/3', kind: 'timed', t: 'palce', gap: 60, at: 5, items: [
+  { ex: 'zwis-20', kind: 'hold', sets: 3, hold: 7, rest: 180, rep: 6, repRest: 3, kg: -10 }, { ex: 'zwis-20', kind: 'hold', sets: 2, hold: 7, rest: 60, rep: 99, repRest: 5 },
+  { ex: 'zwis-15', kind: 'hold', sets: 2, hold: 7, rest: 60, rep: 4, repRest: 'x' }, { ex: 'uginanie-palcow', kind: 'reps', sets: 3, reps: '12', rest: 60, kg: 8.25, side: 'Lewa, potem prawa' }] } } }, MON);
+const fci = fcl.blocks.u9.items;
+check('sanitize: hangs per set and weight kept, out-of-range dropped', fci[0].rep === 6 && fci[0].repRest === 3 && fci[0].kg === -10 && fci[1].rep == null && fci[2].rep === 4 && fci[2].repRest === 3 && fci[3].kg === 8.3 && fci[3].side === 'Lewa, potem prawa', JSON.stringify(fci));
 finish([]);

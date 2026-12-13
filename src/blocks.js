@@ -43,6 +43,11 @@ const CAT_LIST = [
   ['rozgrzewka-palce', 'Rozgrzewka palców', 'palce', ['Zaciskaj i otwieraj dłonie, krąż nadgarstkami', 'Kilka lekkich zwisów na dużym chwycie, stopy na ziemi', 'Palce mają być ciepłe przed pierwszym zwisem']],
   ['zwis-20', 'Zwis na listwie 20 mm', 'palce', ['Obie ręce, ręce proste, bez podciągania', 'Łopatki lekko w dół, barki daleko od uszu', 'Stopy na krześle odejmują ciężar: ma być ok. 7 z 10']],
   ['zwis-15', 'Zwis na listwie 15 mm', 'palce', ['Obie ręce, ręce proste, bez podciągania', 'Łopatki lekko w dół, barki daleko od uszu', 'Stopy na krześle odejmują ciężar']],
+  ['zwis-otwarty-20', 'Zwis otwartym chwytem, 20 mm', 'palce', ['Otwarty chwyt: palce lekko ugięte, kciuk luźno', 'Obie ręce, ręce proste, bez podciągania', 'Stopy na krześle odejmują ciężar: ma być ok. 7 z 10']],
+  ['zwis-otwarty-15', 'Zwis otwartym chwytem, 15 mm', 'palce', ['Otwarty chwyt: palce lekko ugięte, kciuk luźno', 'Obie ręce, ręce proste, bez podciągania', 'Stopy na krześle odejmują ciężar']],
+  ['zwis-1r', 'Zwis jednorącz, 20 mm', 'palce', ['Jedna ręka na listwie, ręka prosta, łopatka w dół', 'Stopy na wadze łazienkowej odejmują ciężar: ma być ok. 7 z 10', 'Bez skręcania tułowia; ból barku: zejdź']],
+  ['uginanie-palcow', 'Uginanie palców z hantlą', 'palce', ['Siedzisz, przedramię na udzie, dłoń w górę poza kolanem', 'Hantla stacza się do czubków palców, potem zaciśnij pięść i unieś nadgarstek', 'W dół powoli, bez bólu w palcach']],
+  ['prostowanie-nadgarstka', 'Prostowanie nadgarstka z hantlą', 'palce', ['Siedzisz, przedramię na udzie, dłoń w dół poza kolanem', 'Unieś dłoń samym nadgarstkiem, przedramię zostaje na udzie', 'Lekka hantla, w dół powoli']],
   ['pompka-klasyczna', 'Pompka', 'sila', ['Ciało w jednej linii od głowy do pięt', 'Łokcie ok. 45° od tułowia', 'W dół do lekkiego dotknięcia klatką, w górę do prostych rąk']],
   ['kolka-podpor', 'Podpór na kółkach', 'sila', ['Ręce proste, kółka przy biodrach', 'Barki w dół, z dala od uszu', 'Kółka lekko na zewnątrz, ciało nieruchome']],
   ['kolka-pompka', 'Pompka na kółkach', 'sila', ['Kółka nisko, kilka centymetrów nad ziemią', 'Kółka blisko siebie, łokcie przy tułowiu', 'Bez bólu barku; łatwiej: na kolanach']],
@@ -89,6 +94,10 @@ const HI = (ex, note) => Object.assign(H(ex, 8, 20, 10, note), { lbl: 'Pracuj' }
 const W40 = (ex, note) => Object.assign(T(ex, 40, note), { lbl: 'Pracuj' });
 // odcinki biegu: lbl to napis i głos zamiast „Ćwicz”/„Trzymaj”, restLbl zamiast „Przerwa”, measure = czas tego odcinka idzie do dziennika
 const RUN = (o, extra) => Object.assign(o, extra);
+// ćwiczenie jedną ręką naraz: odtwarzacz liczy (albo trzyma) lewą, potem prawą
+const ONE_HAND = 'Lewa ręka, potem prawa';
+// Właściciel nie ma jeszcze hantli (13.12.2026): propozycja zakupu i ciężarów startowych.
+const HANTLE_NOTE = 'Hantle do kupienia: komplet regulowany 2 × 20 kg (dwa gryfy, talerze od 0,5 do 5 kg). Na start: uginanie palców ok. 8 kg, prostowanie nadgarstka ok. 2 kg; ciężar zmienisz w edytorze.';
 const BUILTIN = [
   { id: 'bieg-spokojny', name: 'Bieg spokojny', kind: 'run', t: 'bieg', min: 40, zone: 'easy', gap: 5, note: '30–40 min tak spokojnie, żeby dało się rozmawiać (wysiłek 3–4 z 10).',
     items: [RUN(T('trucht', 2400, 'Spokojnie: da się rozmawiać'), { lbl: 'Trucht' })] },
@@ -116,6 +125,19 @@ const BUILTIN = [
   { id: 'wspinanie', name: 'Wspinanie', kind: 'climb', t: 'wspin', min: 90, note: 'Hala, ściana, skała albo TRS. Najpierw łatwe drogi na rozgrzewkę.' },
   { id: 'palce-20', name: 'Zwisy na palcach 20 mm', kind: 'timed', t: 'palce', min: 15, gap: 60, note: 'Obie ręce, ręce proste, bez podciągania. Przed wspinaniem albo osobno.',
     items: [T('rozgrzewka-palce', 180), H('zwis-20', 6, 10, 120, 'Ok. 7 z 10 · stopy na krześle, jeśli trzeba')] },
+  // Palce z progresją (owner, 13.12.2026). Zwisy obiema rękami z prostymi rękami są dozwolone w rehabilitacji; dociążenie dopiero po niej.
+  { id: 'palce-73', name: 'Palce: powtórzenia 7/3', kind: 'timed', t: 'palce', min: 13, gap: 60, note: 'Obie ręce, ręce proste, bez podciągania. 3 serie po 6 zwisów: 7 s zwisu, 3 s przerwy, 3 min między seriami.',
+    items: [T('rozgrzewka-palce', 180), Object.assign(H('zwis-20', 3, 7, 180, 'Ok. 6 z 10 · stopy na krześle, jeśli trzeba'), { rep: 6, repRest: 3 })] },
+  { id: 'palce-dlugie', name: 'Palce: zwisy długie', kind: 'timed', t: 'palce', min: 9, gap: 60, note: 'Obie ręce, ręce proste, bez podciągania. Dłuższe, lżejsze zwisy na wytrzymałość palców.',
+    items: [T('rozgrzewka-palce', 180), H('zwis-20', 4, 20, 60, 'Ok. 5 z 10 · stopy na krześle, jeśli trzeba')] },
+  { id: 'palce-otwarty', name: 'Palce: otwarty chwyt', kind: 'timed', t: 'palce', min: 15, gap: 60, note: 'Obie ręce, ręce proste, bez podciągania. Otwarty chwyt, bez zaciskania na listwie.',
+    items: [T('rozgrzewka-palce', 180), H('zwis-otwarty-20', 6, 10, 120, 'Ok. 7 z 10 · stopy na krześle, jeśli trzeba')] },
+  { id: 'palce-hantle', name: 'Palce: hantle', kind: 'timed', t: 'palce', min: 15, gap: 30, note: HANTLE_NOTE,
+    items: [T('rozgrzewka-palce', 120), Object.assign(R('uginanie-palcow', 3, '12–15', 60, 'Pełny zakres palców'), { side: ONE_HAND, kg: 8 }),
+      Object.assign(R('prostowanie-nadgarstka', 2, '15', 45, 'Powoli w dół'), { side: ONE_HAND, kg: 2 })] },
+  // Po rehabilitacji: zwis jednorącz, stopy na wadze łazienkowej odejmują ciężar.
+  { id: 'palce-jednoracz', name: 'Palce: jednorącz', kind: 'timed', t: 'palce', min: 14, gap: 60, afterRehab: true, note: 'Po rehabilitacji. Zwis jedną ręką, ręka prosta, łopatka w dół. Stopy na wadze łazienkowej odejmują ciężar.',
+    items: [T('rozgrzewka-palce', 180), Object.assign(H('zwis-1r', 5, 7, 120, 'Ok. 7 z 10 · stopy na wadze'), { side: ONE_HAND })] },
   { id: 'sila-pompki', name: 'Pompki', kind: 'timed', t: 'sila', min: 15, gap: 40, note: 'Pompki bez bólu barku. Ostatnie powtórzenie ma być jeszcze czyste.',
     items: [T('rozgrzewka', 120, 'Luźno, w zakresie bez bólu'), R('pompka-klasyczna', 4, '10–12', 90, 'Masa ciała'), R('pompka-plus', 2, '12', 60, 'Masa ciała')] },
   { id: 'sila-kolka', name: 'Kółka: barki i core', kind: 'timed', t: 'sila', min: 20, gap: 40, note: 'Kółka nisko. Tylko pchanie i core, bez podciągania.',
@@ -202,6 +224,15 @@ function getBlock(st, id) {
   const o = own(st.blocks, id) ? st.blocks[id] : null;
   if (o && !o.del) return o;
   return own(BUILTIN_BY, id) ? BUILTIN_BY[id] : null;
+}
+// Dawka ćwiczenia dodanego w edytorze: jak w pierwszym bloku startowym z tym ćwiczeniem (serie albo trzymanie, bez HIIT i obwodów).
+function itemFor(ex) {
+  for (const b of BUILTIN) {
+    if (b.kind !== 'timed' || b.hiit) continue;
+    const it = (b.items || []).find(x => x.ex === ex && (x.kind === 'hold' || x.kind === 'reps') && !x.lbl);
+    if (it) return clone(it);
+  }
+  return null;
 }
 const isBuiltin = id => own(BUILTIN_BY, id);
 const isEdited = (st, id) => isBuiltin(id) && own(st.blocks, id) && !!st.blocks[id] && !st.blocks[id].del;
@@ -336,6 +367,7 @@ function logBlock(st, d, k, b, data, now) {
   ['dur', 'km', 'sec', 'rpe', 'pain', 'cp', 'routes', 'kg', 'mm'].forEach(f => { if (typeof data[f] === 'number' && isFinite(data[f])) e[f] = data[f]; });
   if (Array.isArray(data.rl) && data.rl.length) e.rl = data.rl.map(r => (r.p ? { g: r.g, s: r.s, p: r.p } : { g: r.g, s: r.s }));
   ['grade', 'place', 'note'].forEach(f => { if (typeof data[f] === 'string' && data[f]) e[f] = data[f]; });
+  if (Array.isArray(data.reps) && data.reps.length) e.reps = data.reps.map(r => ({ ex: r.ex, n: r.n.slice() }));
   if (data.partial) e.partial = true;
   (st.blog[d] = st.blog[d] || {})[k] = e;
   return e;
@@ -359,13 +391,18 @@ function entryPoints(e) {
 // ---------- chwytotablica: obciążenie ----------
 // kg we wpisie: ujemne = odciążenie (stopy na wadze łazienkowej), dodatnie = dociążenie (dopiero po rehabilitacji), 0 = pełna waga.
 // mm: listwa (20 albo 15). Procent wagi liczy się z wagi z najbliższego dnia, nigdy nie jest zapisywany.
-const HANG_MM = { 'zwis-20': 20, 'zwis-15': 15 };
+const HANG_MM = { 'zwis-20': 20, 'zwis-15': 15, 'zwis-otwarty-20': 20, 'zwis-otwarty-15': 15, 'zwis-1r': 20 };
+// następna, węższa listwa w propozycjach (zwis jednorącz zostaje na 20 mm)
+const NEXT_MM = { 'zwis-20': 'zwis-15', 'zwis-otwarty-20': 'zwis-otwarty-15' };
 const HANG_ADD_MAX = 10; // dociążenie w propozycjach najwyżej do 10 kg, dalej tylko po rozmowie z właścicielem
 function hangOf(b) {
   const items = (b && b.items) || [];
   const i = items.findIndex(x => x.kind === 'hold' && HANG_MM[x.ex]);
   return i < 0 ? null : { i, x: items[i], mm: HANG_MM[items[i].ex] };
 }
+// Zwis jednorącz ma inny procent wagi niż zwis obiema rękami: nie wchodzi do rekordów ani do wykresu listew.
+const ONE_ARM = { 'zwis-1r': 1 };
+const twoHands = (st, e) => { const h = hangOf(getBlock(st, e.b)); return !(h && own(ONE_ARM, h.x.ex)); };
 // Obciążenie na następny trening: nowsze z dwóch (cel w bloku po przyjętej propozycji, ostatni wpis bloku na tej listwie).
 // Dociążenie tylko po rehabilitacji: gdy rehabilitacja znów trwa, dodatnie obciążenie staje się pełną wagą.
 function hangKg(st, b) {
@@ -533,7 +570,7 @@ function records(all, st) {
       const os = e.rl ? routeSum(e.rl).os : null;
       if (os) beat('os', GRADE_LIST.indexOf(os), x, false);
     }
-    if (st && e.t === 'palce' && e.mm && !e.partial) {
+    if (st && e.t === 'palce' && e.mm && !e.partial && twoHands(st, e)) {
       const p = hangPct(st, x.d, e);
       if (p) beat('zwis' + e.mm, p, x, false);
     }
@@ -640,6 +677,58 @@ function lastOf(st, id, n, since) {
 }
 const easy = (xs, rpe, n) => xs.length >= n && xs.every(x => x.e.rpe != null && x.e.rpe <= rpe && (x.e.pain == null || x.e.pain <= 2));
 const bumpReps = r => String(r).replace(/\d+/g, n => String(+n + 1));
+// Palce, jeden krok naraz, gdy dwa ostatnie treningi były lekkie (wysiłek do 6) i bez bólu:
+// - zwisy krótkie (do 15 s): mniej odciążenia (po 2 kg) → +2 s do 15 s → 15 mm (10 s) → po rehabilitacji +2 kg i znów 10 s, do +10 kg;
+// - powtórzenia 7/3 (rep): mniej odciążenia → seria więcej, do 5 → 15 mm (3 serie) → po rehabilitacji +2 kg i znów 3 serie, do +10 kg;
+// - zwisy długie (od 20 s): +5 s do 30 s → mniej odciążenia i znów 20 s → 15 mm (20 s); bez dociążenia;
+// - jednorącz: tylko mniej odciążenia; dalej po rozmowie z właścicielem.
+// W id jest stan, z którego krok wychodzi (listwa, obciążenie), więc te same liczby w kolejnym cyklu dają nową propozycję.
+const EASY_WHY = '. Dwa ostatnie treningi były lekkie i bez bólu.';
+function fingerStep(st, b, h, xs) {
+  if (!easy(xs, 6, 2)) return null;
+  const it = h.i, x = h.x, kg = hangKg(st, b), id = 'palce:' + b.id + ':';
+  const P = (key, text, edit) => ({ id: id + key, block: b.id, title: b.name, text, edit: Object.assign({ item: it }, edit) });
+  const less = typeof kg === 'number' && kg < 0 ? Math.min(0, Math.round((kg + 2) * 10) / 10) : null;
+  const lessText = less == null ? '' : less === 0 ? 'Zwisy bez odciążenia, na pełnej wadze' : 'Odciążenie ' + kgNum(less) + ' kg zamiast ' + kgNum(kg) + ' kg';
+  const next = own(NEXT_MM, x.ex) ? NEXT_MM[x.ex] : null, name15 = b.name.replace('20 mm', '15 mm');
+  const more = typeof kg === 'number' && kg >= 0 && kg < HANG_ADD_MAX ? Math.min(HANG_ADD_MAX, Math.round((kg + 2) * 10) / 10) : null;
+  const was = kg > 0 ? ' z ' + kgNum(kg) + ' kg' : ' na pełnej wadze', tag = ':' + x.ex + (kg > 0 ? ':' + kg : '');
+  if (x.ex === 'zwis-1r') return less != null ? P('kg:' + less, lessText + EASY_WHY, { kg: less }) : null;
+  if (x.rep > 1) {
+    if (less != null) return P('kg:' + less, lessText + EASY_WHY, { kg: less });
+    if (x.sets < 5) return P('sets' + tag + ':' + (x.sets + 1), (x.sets + 1) + ' serie zamiast ' + x.sets + EASY_WHY, { sets: x.sets + 1 });
+    if (next) return P('15mm', 'Czas na listwę 15 mm: znów 3 serie.', { ex: next, sets: 3, kg: null, name: name15 });
+    if (st.rehabDone && more != null) return P('add:' + more, 'Dociążenie ' + kgNum(more) + ' kg (plecak) i 3 serie zamiast ' + x.sets + was + EASY_WHY, { kg: more, sets: 3 });
+    return null;
+  }
+  if (x.hold >= 20) {
+    if (x.hold < 30) return P(x.ex + ':' + x.hold + (kg ? ':' + kg : ''), 'Zwisy ' + Math.min(30, x.hold + 5) + ' s zamiast ' + x.hold + ' s' + EASY_WHY, { hold: Math.min(30, x.hold + 5) });
+    if (less != null) return P('kg:' + less, lessText + ' i znów zwisy 20 s' + EASY_WHY, { kg: less, hold: 20 });
+    if (next) return P('15mm', 'Czas na listwę 15 mm: zaczynasz od 20 s na zwis.', { ex: next, hold: 20, kg: null, name: name15 });
+    return null;
+  }
+  if (less != null) return P('kg:' + less, lessText + EASY_WHY, { kg: less });
+  if (x.hold < 15) return P(x.ex + ':' + x.hold + (kg > 0 ? ':' + kg : ''), 'Zwisy ' + Math.min(15, x.hold + 2) + ' s zamiast ' + x.hold + ' s' + EASY_WHY, { hold: Math.min(15, x.hold + 2) });
+  if (next) return P('15mm', 'Czas na listwę 15 mm: zaczynasz od 10 s na zwis.', { ex: next, hold: 10, kg: null, name: name15 });
+  // po rehabilitacji: 15 mm po 15 s na pełnej wadze → dociążenie +2 kg i znów 10 s, potem czas do 15 s; najwyżej +10 kg (owner, 25.11.2026)
+  if (st.rehabDone && more != null) return P('add:' + more, 'Dociążenie ' + kgNum(more) + ' kg (plecak) i zwisy 10 s zamiast ' + x.hold + ' s' + was + EASY_WHY, { kg: more, hold: 10 });
+  return null;
+}
+// Hantle: cięższa, gdy dwa ostatnie treningi miały górną granicę zakresu w każdej serii (policzone w odtwarzaczu),
+// wysiłek do 7 i ból do 2. Krok: +1 kg do 5 kg, wyżej +2,5 kg (talerz 1,25 kg z każdej strony).
+function weightStep(b, xs) {
+  if (!(xs.length >= 2 && xs.every(x => x.e.rpe != null && x.e.rpe <= 7 && (x.e.pain == null || x.e.pain <= 2)))) return null;
+  for (let it = 0; it < (b.items || []).length; it++) {
+    const x = b.items[it];
+    if (x.kind !== 'reps' || !(x.kg > 0) || !PL.countable(x)) continue;
+    const top = PL.repTop(x.reps);
+    const full = xs.every(y => { const r = (y.e.reps || []).find(q => q.ex === x.ex); return !!r && r.n.length >= x.sets && r.n.slice(0, x.sets).every(v => v != null && v >= top); });
+    if (!full) continue;
+    const nk = Math.round((x.kg + (x.kg < 5 ? 1 : 2.5)) * 10) / 10;
+    return { id: 'hantle:' + b.id + ':' + x.ex + ':' + nk, block: b.id, title: b.name, text: exName(x.ex) + ': ' + kgNum(nk) + ' kg zamiast ' + kgNum(x.kg) + ' kg. W dwóch ostatnich treningach ' + top + ' powtórzeń w każdej serii, lekko i bez bólu.', edit: { item: it, kg: nk } };
+  }
+  return null;
+}
 function proposals(st, today) {
   const decided = id => { const p = own(st.props, id) ? st.props[id] : null; return p && !p.del && (p.s === 'ok' || PL.diff(p.d, today) < 7); };
   // łydka: poziom wyżej albo niżej, także w tygodniu odciążenia; dopóki trwa jej rehabilitacja, biegi nie rosną i nie ma testu 5 km
@@ -652,20 +741,10 @@ function proposals(st, today) {
     if (alarm) return;
     const since = isEdited(st, b.id) || !isBuiltin(b.id) ? (b.at || 0) : 0;
     if (b.kind === 'timed' && b.t === 'palce') {
-      const it = (b.items || []).findIndex(x => /^zwis-/.test(x.ex) && x.kind === 'hold');
-      if (it < 0 || !easy(lastOf(st, b.id, 2, since), 6, 2)) return;
-      const x = b.items[it], kg = hangKg(st, b);
-      if (typeof kg === 'number' && kg < 0) {
-        // najpierw mniej odciążenia (po 2 kg), potem dłuższe zwisy, potem 15 mm
-        const nk = Math.min(0, Math.round((kg + 2) * 10) / 10);
-        add({ id: 'palce:' + b.id + ':kg:' + nk, block: b.id, title: b.name, text: (nk === 0 ? 'Zwisy bez odciążenia, na pełnej wadze' : 'Odciążenie ' + kgNum(nk) + ' kg zamiast ' + kgNum(kg) + ' kg') + '. Dwa ostatnie treningi były lekkie i bez bólu.', edit: { item: it, kg: nk } });
-      } else if (x.hold < 15) add({ id: 'palce:' + b.id + ':' + x.ex + ':' + x.hold, block: b.id, title: b.name, text: 'Zwisy ' + Math.min(15, x.hold + 2) + ' s zamiast ' + x.hold + ' s. Dwa ostatnie treningi były lekkie i bez bólu.', edit: { item: it, hold: Math.min(15, x.hold + 2) } });
-      else if (x.ex === 'zwis-20') add({ id: 'palce:' + b.id + ':15mm', block: b.id, title: b.name, text: 'Czas na listwę 15 mm: zaczynasz od 10 s na zwis.', edit: { item: it, ex: 'zwis-15', hold: 10, kg: null, name: b.name.replace('20 mm', '15 mm') } });
-      // po rehabilitacji: 15 mm po 15 s na pełnej wadze → dociążenie +2 kg i znów 10 s, potem czas do 15 s; najwyżej +10 kg (owner, 25.11.2026)
-      else if (st.rehabDone && typeof kg === 'number' && kg >= 0 && kg < HANG_ADD_MAX) {
-        const nk = Math.min(HANG_ADD_MAX, Math.round((kg + 2) * 10) / 10);
-        add({ id: 'palce:' + b.id + ':add:' + nk, block: b.id, title: b.name, text: 'Dociążenie ' + kgNum(nk) + ' kg (plecak) i zwisy 10 s zamiast ' + x.hold + ' s' + (kg > 0 ? ' z ' + kgNum(kg) + ' kg' : ' na pełnej wadze') + '. Dwa ostatnie treningi były lekkie i bez bólu.', edit: { item: it, kg: nk, hold: 10 } });
-      }
+      const xs = lastOf(st, b.id, 2, since), h = hangOf(b);
+      const p = h ? fingerStep(st, b, h, xs) : null, w = weightStep(b, xs);
+      if (p) add(p);
+      if (w) add(w);
     } else if (b.kind === 'timed' && b.t === 'sila') {
       if (isHiit(st, b.id) || !easy(lastOf(st, b.id, 2, since), 6, 2)) return;
       const items = (b.items || []).map(x => (x.kind === 'reps' ? Object.assign({}, x, { reps: bumpReps(x.reps) }) : x.kind === 'hold' ? Object.assign({}, x, { hold: Math.min(60, x.hold + 5) }) : x));
@@ -725,6 +804,7 @@ function applyProposal(st, p, today, now) {
     if (p.edit.item != null) {
       const x = b.items[p.edit.item];
       if (p.edit.hold != null) x.hold = p.edit.hold;
+      if (p.edit.sets != null) x.sets = p.edit.sets;
       if (p.edit.ex) x.ex = p.edit.ex;
       if (p.edit.dur != null) x.dur = p.edit.dur;
       if (p.edit.kg === null) delete x.kg;
@@ -818,7 +898,7 @@ function climbStats(st, today, days, months) {
 }
 // Tygodnie palców (od najstarszego): najmocniejszy zwis w procentach wagi na 20 mm i 15 mm.
 function fingerWeeks(st, today, n) {
-  const all = entries(st).filter(x => x.e.t === 'palce' && x.e.mm && !x.e.partial);
+  const all = entries(st).filter(x => x.e.t === 'palce' && x.e.mm && !x.e.partial && twoHands(st, x.e));
   const cur = weekStart(today), out = [];
   for (let i = n - 1; i >= 0; i--) {
     const from = PL.addDays(cur, -7 * i), to = PL.addDays(from, 6), w = { from, to, p20: null, p15: null };
@@ -862,8 +942,8 @@ function parseKm(s) {
 const GRADE_LIST = ['4a', '4b', '4c', '5a', '5b', '5c', '6a', '6a+', '6b', '6b+', '6c', '6c+', '7a', '7a+', '7b', '7b+', '7c', '7c+', '8a'];
 
 const API = {
-  TRACKS, TRACK_IDS, KINDS, PLACES, STYLES, STYLE_IDS, SENT, styleName, routeSum, HANG_MM, HANG_ADD_MAX, hangOf, hangKg, bodyKg, hangPct, kgNum, kgText, fingerWeeks, CLIMB_NOTE, climbNote, CAT, BUILTIN, DEFAULT_WEEK, RATE_PTS, WEEK_PTS, WEEK_RUNS, WEEK_CLIMBS, GRADE_LIST,
-  exOf, exName, catalog, getBlock, isBuiltin, isEdited, allBlocks, isHiit, longRun, hiitNotes, HIIT_MAX, saveBlock, deleteBlock, copyBlock, blockSeconds, blockMinutes, sessionOf,
+  TRACKS, TRACK_IDS, KINDS, PLACES, STYLES, STYLE_IDS, SENT, styleName, routeSum, HANG_MM, NEXT_MM, HANG_ADD_MAX, ONE_HAND, HANTLE_NOTE, hangOf, hangKg, bodyKg, hangPct, kgNum, kgText, fingerWeeks, CLIMB_NOTE, climbNote, CAT, BUILTIN, DEFAULT_WEEK, RATE_PTS, WEEK_PTS, WEEK_RUNS, WEEK_CLIMBS, GRADE_LIST,
+  exOf, exName, catalog, itemFor, getBlock, isBuiltin, isEdited, allBlocks, isHiit, longRun, hiitNotes, HIIT_MAX, saveBlock, deleteBlock, copyBlock, blockSeconds, blockMinutes, sessionOf,
   pattern, dayItems, dayBlock, dayView, calfMode, calfPhase, isRun, entryOf, addItem, removeItem, skipItem, moveItem, setPattern,
   logBlock, delLog, entries, entryPoints, weekStart, weekStats, fmtDur, fmtKm, pace, parseTime, parseKm,
   challenges, records, recText, REC_DEFS, REC_PTS, CH_POOL, weekIndex, climbForm, runForm, HM, ZONES, paces, paceText, fmtPace,

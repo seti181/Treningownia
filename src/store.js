@@ -22,6 +22,8 @@ function cleanItem(x) {
   if (!isObj(x) || typeof x.ex !== 'string' || !BID.test(x.ex) || ['hold', 'reps', 'time'].indexOf(x.kind) < 0) return null;
   const o = { ex: x.ex, kind: x.kind, sets: num(x.sets, 1, 20) ? Math.round(x.sets) : 1, note: str(x.note, 80) };
   if (x.kind === 'hold') o.hold = num(x.hold, 1, 600) ? Math.round(x.hold) : 10;
+  // zwisy w serii (7/3): rep zwisów po hold s, repRest s przerwy między nimi
+  if (x.kind === 'hold' && num(x.rep, 2, 20)) { o.rep = Math.round(x.rep); o.repRest = num(x.repRest, 1, 60) ? Math.round(x.repRest) : 3; }
   if (x.kind === 'reps') o.reps = str(x.reps, 20) || '10';
   if (x.kind === 'time') { o.dur = num(x.dur, 5, 7200) ? Math.round(x.dur) : 60; o.sets = 1; }
   if (x.kind !== 'time') o.rest = num(x.rest, 0, 600) ? Math.round(x.rest) : 30;
@@ -71,6 +73,12 @@ function cleanEntry(e) {
   }
   if (num(e.kg, -100, 60)) o.kg = Math.round(e.kg * 10) / 10;
   if (e.mm === 20 || e.mm === 15) o.mm = e.mm;
+  // policzone powtórzenia: [{ ex, n: [5, 5, 4] }], null = seria bez liczenia
+  if (Array.isArray(e.reps)) {
+    const r = e.reps.filter(x => isObj(x) && typeof x.ex === 'string' && BID.test(x.ex) && Array.isArray(x.n)).slice(0, 30)
+      .map(x => ({ ex: x.ex, n: x.n.slice(0, 60).map(v => (num(v, 0, 500) ? Math.round(v) : null)) }));
+    if (r.some(x => x.n.some(v => v != null))) o.reps = r;
+  }
   if (str(e.note, 200)) o.note = str(e.note, 200);
   if (e.partial) o.partial = true;
   return o;
@@ -148,7 +156,7 @@ function sanitizeBlocks(o, d) {
     });
   });
 }
-// Bloki, tydzień, dni (bloków i rehabilitacji) i dziennik bloków łączą się zawsze (także po wyczyszczeniu historii rehabilitacji):
+// Bloki, tydzień, dni (bloków i rehabilitacji), dziennik bloków i tempo ćwiczeń łączą się zawsze (także po wyczyszczeniu historii rehabilitacji):
 // dla każdego bloku, dnia i wpisu wygrywa późniejszy zapis, znaczniki usunięcia też.
 function mergeBlocks(out, other) {
   ['blocks', 'days', 'projects', 'rdays'].forEach(key => Object.keys(other[key] || {}).forEach(id => {
@@ -166,6 +174,8 @@ function mergeBlocks(out, other) {
   if ((other.cycleAt || 0) > (out.cycleAt || 0)) { out.cycle = other.cycle ? clone(other.cycle) : null; out.cycleAt = other.cycleAt; }
   out.props = out.props || {};
   Object.keys(other.props || {}).forEach(id => { const x = other.props[id], y = out.props[id]; if (!y || at(x) > at(y)) out.props[id] = clone(x); });
+  out.tempo = out.tempo || {};
+  Object.keys(other.tempo || {}).forEach(id => { const x = other.tempo[id], y = out.tempo[id]; if (!y || at(x) > at(y)) out.tempo[id] = clone(x); });
   return out;
 }
 
@@ -235,6 +245,11 @@ function sanitize(o, fallbackDay) {
     if ((p.s === 'ok' || p.s === 'no') && typeof p.d === 'string' && DATE.test(p.d)) d.props[id] = { s: p.s, d: p.d, at: at(p), text: str(p.text, 200) };
   });
   d.calf = cleanCalf(o.calf, d.calf);
+  // tempo liczenia powtórzeń na ćwiczenie: { id: { v: 's' | 'm' | 'f', at } }
+  if (isObj(o.tempo)) Object.keys(o.tempo).slice(0, 300).forEach(id => {
+    const x = o.tempo[id];
+    if (BID.test(id) && isObj(x) && PL.TEMPOS.indexOf(x.v) >= 0) d.tempo[id] = { v: x.v, at: at(x) };
+  });
   if (o.runBase >= 0 && o.runBase < PL.RUN_LEVELS.length) d.runBase = Math.round(o.runBase);
   d.levelsAt = +o.levelsAt || 0;
   d.updated = +o.updated || 0;

@@ -602,8 +602,9 @@ function blockAction(act, b, t) {
     case 'ed-add': {
       const sel = $('ed-add-ex');
       if (!sel) return true;
-      const id = sel.value, prev = ui.ed.items[ui.ed.items.length - 1];
-      ui.ed.items.push(prev && prev.kind === 'reps' ? { ex: id, kind: 'reps', sets: 3, reps: '10', rest: 60, note: '' } : { ex: id, kind: 'hold', sets: 3, hold: 20, rest: 30, note: '' });
+      const id = sel.value, prev = ui.ed.items[ui.ed.items.length - 1], base = BL.itemFor(id);
+      // dawka jak w bloku startowym (np. jedną ręką, z ciężarem), inaczej jak poprzednie ćwiczenie
+      ui.ed.items.push(base ? Object.assign(base, { note: base.note || '' }) : prev && prev.kind === 'reps' ? { ex: id, kind: 'reps', sets: 3, reps: '10', rest: 60, note: '' } : { ex: id, kind: 'hold', sets: 3, hold: 20, rest: 30, note: '' });
       ui.edAdd = false; ui.edErr = '';
       renderPanel('blok');
       focusIn('.ed-f[data-i="' + (ui.ed.items.length - 1) + '"][data-f="kind"]');
@@ -659,6 +660,9 @@ function saveLog() {
   if (!b) { fail('b', '#lg-b'); return; }
   if (lg.adhoc && (!DATE.test(lg.d) || lg.d > t)) lg.d = t;
   const f = lg.f, data = { rpe: f.rpe == null ? undefined : f.rpe, pain: f.pain == null ? undefined : f.pain, cp: f.cp == null ? undefined : f.cp, note: (f.note || '').trim().slice(0, 200) };
+  // powtórzenia policzone w odtwarzaczu zostają przy poprawianiu wpisu
+  const was = lg.edit ? BL.entryOf(state, lg.d, lg.k) : null;
+  if (was && was.reps && was.b === b.id) data.reps = was.reps;
   if (b.kind === 'run') {
     const km = f.km ? BL.parseKm(f.km) : null, sec = f.time ? BL.parseTime(f.time) : null;
     if (f.km && km == null) { fail('km', '#lg-km'); return; }
@@ -722,6 +726,8 @@ function saveProjectForm() {
   focusIn('[data-act="pj-new"]');
 }
 function openEditor(draft) {
+  // odcinki biegu nie są ćwiczeniami do edycji: czekają osobno i wracają przy zapisie
+  if (draft.kind === 'run' && Array.isArray(draft.items)) { draft.runItems = draft.items; draft.items = []; }
   ui.ed = draft; ui.edAdd = false; ui.edErr = '';
   stale.blok = true;
   showTab('blok');
@@ -747,14 +753,31 @@ function saveEditor() {
     if (ed.hiit) out.hiit = true;
     out.items = [];
     for (const it of ed.items) {
-      const o = { ex: it.ex, kind: it.kind, note: (it.note || '').trim().slice(0, 80) };
+      const o = { ex: it.ex, kind: it.kind, note: (it.note || '').trim().slice(0, 80) }, at = f => '.ed-f[data-i="' + ed.items.indexOf(it) + '"][data-f="' + f + '"]';
       // napisy i głos odtwarzacza („Pracuj”, „Marsz”) zostają przy edycji
-      ['lbl', 'restLbl', 'doneLbl', 'side'].forEach(f => { if (typeof it[f] === 'string' && it[f]) o[f] = it[f]; });
-      if (it.kind === 'time') { o.sets = 1; o.dur = int(it.dur, 5, 7200); if (o.dur == null) { fail('num', '.ed-f[data-f="dur"]'); return; } }
+      ['lbl', 'restLbl', 'doneLbl'].forEach(f => { if (typeof it[f] === 'string' && it[f]) o[f] = it[f]; });
+      const blank = v => v == null || String(v).trim() === '';
+      if (it.kind === 'time') { o.sets = 1; o.dur = int(it.dur, 5, 7200); if (o.dur == null) { fail('num', at('dur')); return; } }
       else {
         o.sets = int(it.sets, 1, 20); o.rest = int(it.rest, 0, 600);
         if (it.kind === 'hold') o.hold = int(it.hold, 1, 600); else o.reps = String(it.reps || '').trim().slice(0, 20) || null;
-        if (o.sets == null || o.rest == null || (it.kind === 'hold' ? o.hold == null : !o.reps)) { fail('num', '.ed-f[data-i="' + ed.items.indexOf(it) + '"][data-f="sets"]'); return; }
+        const bad = o.sets == null ? 'sets' : it.kind === 'hold' ? (o.hold == null ? 'hold' : '') : !o.reps ? 'reps' : '';
+        if (bad || o.rest == null) { fail('num', at(bad || 'rest')); return; }
+        // każda strona osobno: tekst strony z bloku zostaje (np. „Lewa ręka, potem prawa”)
+        if (it.sides != null ? it.sides : !!it.side) o.side = typeof it.side === 'string' && it.side ? it.side : 'Lewa, potem prawa';
+      }
+      if (it.kind === 'hold') {
+        // zwisy w serii (7/3): 1 = zwykłe trzymanie
+        const rep = blank(it.rep) ? 1 : int(it.rep, 1, 20);
+        if (rep == null) { fail('num', at('rep')); return; }
+        if (rep > 1) { o.rep = rep; o.repRest = blank(it.repRest) ? 3 : int(it.repRest, 1, 60); if (o.repRest == null) { fail('num', at('repRest')); return; } }
+        // odciążenie albo dociążenie zwisu ustawiają wpisy i propozycje, edytor go nie rusza
+        if (typeof it.kg === 'number') o.kg = it.kg;
+      }
+      if (it.kind === 'reps' && !blank(it.kg)) {
+        const kg = typeof it.kg === 'number' ? it.kg : /^\s*\d{1,2}([.,]\d{1,2})?\s*$/.test(String(it.kg)) ? parseFloat(String(it.kg).replace(',', '.')) : NaN;
+        if (!(kg >= 0.5 && kg <= 60)) { fail('kg', at('kg')); return; }
+        o.kg = Math.round(kg * 10) / 10;
       }
       out.items.push(o);
     }
@@ -762,7 +785,20 @@ function saveEditor() {
     const m = int(ed.min, 0, 600);
     out.min = m == null ? 0 : m;
     if (ed.kind === 'run' && ed.km) { const km = BL.parseKm(ed.km); if (km != null) out.km = km; }
+    if (ed.kind === 'run') {
+      // strefa tempa i „po teście” zostają; odcinki wracają (jeden odcinek na czas dostaje nowy czas)
+      if (ed.zone) out.zone = ed.zone;
+      if (ed.after) out.after = ed.after;
+      const segs = Array.isArray(ed.runItems) ? JSON.parse(JSON.stringify(ed.runItems)) : [];
+      if (segs.length) {
+        if (segs.length === 1 && segs[0].kind === 'time' && out.min) segs[0].dur = out.min * 60;
+        out.gap = ed.gap == null ? 5 : ed.gap;
+        out.items = segs;
+      }
+    }
   }
+  // tempo powtórzeń zapisuje się dla ćwiczenia (to samo w każdym bloku i w odtwarzaczu)
+  if (ed.kind === 'timed') ed.items.forEach(it => { if (it.kind === 'reps' && it.tempo && it.tempo !== PL.tempoOf(state, it.ex)) PL.setTempo(state, it.ex, it.tempo, now()); });
   const id = BL.saveBlock(state, out, now());
   ui.ed = null; ui.edErr = '';
   commit();
@@ -920,9 +956,18 @@ document.addEventListener('change', e => {
   else if (n.id === 'pj-grade' && ui.pj) ui.pj.grade = n.value;
   else if (n.id === 'pj-start' && ui.pj) ui.pj.start = n.value;
   else if ((n.id === 'ed-t' || n.id === 'ed-kind') && ui.ed) { ui.ed[n.id === 'ed-t' ? 't' : 'kind'] = n.value; if (!ui.ed.items) ui.ed.items = []; renderPanel('blok'); }
+  else if (n.classList && n.classList.contains('ed-f') && n.tagName === 'SELECT' && ui.ed && n.dataset.f === 'tempo') {
+    const it = ui.ed.items[+n.dataset.i];
+    if (it && PL.TEMPOS.indexOf(n.value) >= 0) it.tempo = n.value;
+  }
+  else if (n.classList && n.classList.contains('ed-f') && n.type === 'checkbox' && ui.ed && n.dataset.f === 'sides') {
+    const it = ui.ed.items[+n.dataset.i];
+    if (it) it.sides = n.checked;
+  }
   else if (n.classList && n.classList.contains('ed-f') && n.tagName === 'SELECT' && ui.ed) {
     const it = ui.ed.items[+n.dataset.i];
-    if (it) { it.kind = n.value; if (n.value === 'hold' && it.hold == null) it.hold = 20; if (n.value === 'reps' && !it.reps) it.reps = '10'; if (n.value === 'time' && it.dur == null) it.dur = 60; if (it.rest == null) it.rest = 30; if (!it.sets) it.sets = 3; }
+    // ciężar jednego rodzaju (np. odciążenie zwisu) nie pasuje do drugiego
+    if (it) { if (it.kind !== n.value) delete it.kg; it.kind = n.value; if (n.value === 'hold' && it.hold == null) it.hold = 20; if (n.value === 'reps' && !it.reps) it.reps = '10'; if (n.value === 'time' && it.dur == null) it.dur = 60; if (it.rest == null) it.rest = 30; if (!it.sets) it.sets = 3; }
     renderPanel('blok');
   }
 });
@@ -949,7 +994,15 @@ document.addEventListener('input', e => {
     ui.pj[n.id.slice(3)] = n.value;
     if (ui.pjErr) { ui.pjErr = ''; n.removeAttribute('aria-invalid'); const hh = $('pj-h'); if (hh) { hh.classList.remove('is-err'); hh.removeAttribute('role'); hh.textContent = ''; } }
   }
-  else if (ui.ed && n.classList && n.classList.contains('ed-f') && n.tagName === 'INPUT') { const it = ui.ed.items[+n.dataset.i]; if (it) it[n.dataset.f] = n.value; }
+  else if (ui.ed && n.classList && n.classList.contains('ed-f') && n.tagName === 'INPUT' && n.type !== 'checkbox') {
+    const it = ui.ed.items[+n.dataset.i];
+    if (it) it[n.dataset.f] = n.value;
+    // „Przerwa w serii” pokazuje się przy 2 i więcej razy w serii, bez przerysowania (klawiatura zostaje)
+    if (it && n.dataset.f === 'rep') {
+      const rr = document.querySelector('.ed-f[data-i="' + (+n.dataset.i) + '"][data-f="repRest"]'), lb = rr && rr.closest('label');
+      if (lb) lb.hidden = !(parseInt(n.value, 10) > 1);
+    }
+  }
 });
 // Błąd znika przy pierwszym znaku, bez przerysowania panelu (pole nie traci klawiatury ekranowej).
 function clearErr(n, code) {
@@ -1124,6 +1177,10 @@ function doseWords(b) {
   if (b.kind === 'time' && b.dur < 60) return b.dur + ' ' + plural(b.dur, 'sekunda', 'sekundy', 'sekund');
   if (b.kind === 'time') { const m = Math.round(b.dur / 60); return m + ' ' + plural(m, 'minuta', 'minuty', 'minut'); }
   const sets = b.sets + ' ' + plural(b.sets, 'seria', 'serie', 'serii');
+  if (b.kind === 'hold' && b.rep > 1) {
+    const rr = b.repRest || 3, w = holdWord(b) === 'Zwis' ? ['zwis', 'zwisy', 'zwisów'] : ['powtórzenie', 'powtórzenia', 'powtórzeń'];
+    return sets + ' po ' + b.rep + ' ' + plural(b.rep, w[0], w[1], w[2]) + ': ' + b.hold + ' ' + plural(b.hold, 'sekunda', 'sekundy', 'sekund') + ' trzymania, ' + rr + ' ' + plural(rr, 'sekunda', 'sekundy', 'sekund') + ' przerwy';
+  }
   if (b.kind === 'hold') return sets + ' po ' + b.hold + ' ' + plural(b.hold, 'sekundzie', 'sekundy', 'sekund');
   const r = b.reps.replace('–', ' do ');
   return sets + ' po ' + (/m/.test(b.reps) ? r.replace(/(\d+) m\b/, '$1 metrów') : r + ' powtórzeń');
@@ -1147,11 +1204,13 @@ const el = {
   ex: $('pl-ex'), left: $('pl-left'), bar: $('pl-bar'), state: $('pl-state'), up: $('pl-upnext'), time: $('pl-time'), unit: $('pl-unit'),
   sub: $('pl-sub'), track: $('pl-track'), name: $('pl-name'), note: $('pl-note'), cues: $('pl-cues'), main: $('pl-main'),
   more: $('pl-more'), skipex: $('pl-skipex'), nx: $('pl-nx'), nxSvg: $('pl-nx-svg'), nxName: $('pl-nx-name'), nxDose: $('pl-nx-dose'),
-  hint: $('pl-hint'), live: $('pl-live'), sound: $('pl-sound'), soundT: $('pl-sound-t'),
+  hint: $('pl-hint'), live: $('pl-live'), sound: $('pl-sound'), soundT: $('pl-sound-t'), tempo: $('pl-tempo'), tempoT: $('pl-tempo-t'),
   done: $('pl-done'), dnEyebrow: $('dn-eyebrow'), dnTitle: $('dn-title'), dnMsg: $('dn-msg'), dnMsgT: $('dn-msg-t'), dnNote: $('dn-note'), dnSaved: $('dn-saved'),
   sheet: $('pl-sheet'), shD: $('sh-d')
 };
 const LBL = { prep: 'Przygotuj się', hold: 'Trzymaj', time: 'Ćwicz', reps: 'Ćwicz', rest: 'Przerwa' };
+const LEAD = 2, SIDE_LEAD = 3; // s przed pierwszym powtórzeniem (komunikat serii) i na zmianę strony
+const sum = a => a.reduce((x, y) => x + y, 0);
 const P = { open: false };
 
 function fmt(sec) { sec = Math.max(0, Math.ceil(sec)); return Math.floor(sec / 60) + ':' + pad(sec % 60); }
@@ -1159,7 +1218,13 @@ function fmtLen(sec) {
   if (sec < 60) return sec + ' s';
   return sec % 60 ? Math.floor(sec / 60) + ' min ' + (sec % 60) + ' s' : sec / 60 + ' min';
 }
-function estOf(s) { return s.k === 'done' ? 0 : s.dur != null ? s.dur : PL.repSec(s.b); }
+function estOf(s) {
+  if (s.k === 'done') return 0;
+  if (s.dur != null) return s.dur;
+  if (!PL.countable(s.b)) return PL.repSec(s.b);
+  const one = PL.repTop(s.b.reps) * sum(PL.rhythm(s.b.ex, PL.tempoOf(state, s.b.ex)));
+  return PL.sidesOf(s.b) ? LEAD + one + SIDE_LEAD + one : LEAD + one;
+}
 function elapsed() { return ((P.paused ? P.pausedAt : Date.now()) - P.t0) / 1000; }
 function setInert(v) {
   ['header.app-head', 'nav.tabs', 'main', 'footer'].forEach(q => { const n = document.querySelector(q); if (n) n.inert = v; });
@@ -1196,7 +1261,7 @@ function openPlayer(session, date, practice, btn) {
   Object.assign(P, {
     open: true, finished: false, session, date, practice, single: !!session.single, steps: PL.steps(session), i: 0,
     paused: false, pausedAt: 0, autoPaused: false, t0: Date.now(), startedAt: Date.now(),
-    ex: null, bi: -1, animT: 0, last: 0, beeped: {}, pain: null, partial: false, returnFocus: btn || null, measured: 0,
+    ex: null, bi: -1, animT: 0, last: 0, beeped: {}, pain: null, partial: false, returnFocus: btn || null, measured: 0, cnt: null, repsBy: {},
     base: { rung: state.rung, rungGreen: state.rungGreen }, key: date + '|' + session.id,
     redo: !practice && PL.isDone(state, date, session.id), before: PL.progress(state, date)
   });
@@ -1231,13 +1296,20 @@ function closePlayer() {
   if (b) b.focus({ preventScroll: true });
 }
 
+// Zwisy w serii i trzymanie na stronę (PL.steps): słowo w liczniku i nazwa strony kroku.
+const holdWord = b => (/zwis/.test(b.ex) ? 'Zwis' : 'Powtórzenie');
+function sideName(s) { const sd = PL.sidesOf(s.b); return sd ? sd[Math.min(1, (s.sd || 0) + (s.sw ? 1 : 0))] : ''; }
 function upnextText(i) {
   const n = P.steps[i + 1];
   if (!n) return '';
   if (n.k === 'done') return 'Dalej: koniec i ocena bólu';
-  if (n.k === 'rest') return 'Dalej: przerwa ' + fmtLen(n.dur);
+  if (n.k === 'rest') return 'Dalej: ' + (n.sw ? 'zmiana strony, ' : 'przerwa ') + fmtLen(n.dur);
   if (n.k === 'prep') return 'Dalej: ' + (n.r > 1 && n.ii === 0 ? 'runda ' + n.r + ', ' : '') + exOf(n.b.ex).name;
   if (n.b.kind === 'time') return 'Dalej: start, ' + fmtLen(n.dur);
+  if (n.hs || n.sd != null) {
+    const first = (n.h || 1) === 1 && !n.sd;
+    return 'Dalej: ' + [first ? 'seria ' + n.set + ' z ' + n.sets : '', n.hs ? holdWord(n.b).toLowerCase() + ' ' + n.h + ' z ' + n.hs : '', n.sd != null ? sideName(n).toLowerCase() : ''].filter(Boolean).join(', ') + ', ' + n.dur + ' s';
+  }
   return 'Dalej: seria ' + n.set + ' z ' + n.sets + (n.b.kind === 'hold' ? ', ' + n.dur + ' s' : '');
 }
 function drawStage(t) { el.svg.innerHTML = stageSvg(P.ex, t, 'pl'); }
@@ -1252,6 +1324,10 @@ function enterStep(i, carry) {
   const kind = s.k === 'work' ? s.b.kind : s.k;
   P.kind = kind;
   pl.dataset.kind = kind;
+  P.cnt = kind === 'reps' && PL.countable(s.b) ? countStart(s) : null;
+  pl.classList.toggle('is-count', !!P.cnt);
+  el.tempo.hidden = !PL.countable(s.b);
+  if (!el.tempo.hidden) paintTempo(s.b.ex);
   const ex = exOf(s.b.ex);
   if (ex !== P.ex) {
     P.ex = ex; P.animT = 0;
@@ -1286,17 +1362,24 @@ function enterStep(i, carry) {
     }
   }
   const newRound = s.k === 'prep' && s.r > 1 && s.ii === 0;
-  el.state.textContent = newRound ? 'Przerwa' : (kind === 'rest' ? s.b.restLbl : (s.k === 'work' ? s.b.lbl : '')) || LBL[kind];
-  const setTxt = s.b.kind === 'time' || s.b.sets === 1 ? '' : 'Seria ' + (s.k === 'prep' ? 1 : s.k === 'rest' ? s.set + 1 : s.set) + ' z ' + s.b.sets;
+  el.state.textContent = newRound ? 'Przerwa' : (kind === 'rest' ? (s.sw ? 'Zmiana strony' : s.b.restLbl) : (s.k === 'work' ? s.b.lbl : '')) || LBL[kind];
+  // krótka przerwa między zwisami i zmiana strony są w środku serii
+  const inSet = s.k === 'rest' && (s.short || s.sw);
+  const setTxt = s.b.kind === 'time' || s.b.sets === 1 ? '' : 'Seria ' + (s.k === 'prep' ? 1 : s.k === 'rest' && !inSet ? s.set + 1 : s.set) + ' z ' + s.b.sets;
   const rTxt = s.rounds > 1 ? 'Runda ' + s.r + ' z ' + s.rounds : '';
-  el.set.textContent = rTxt && setTxt ? rTxt + ' · ' + setTxt : rTxt || setTxt;
-  el.set.hidden = !el.set.textContent;
+  const hTxt = s.hs && (s.k === 'work' || s.short) ? holdWord(s.b) + ' ' + s.h + ' z ' + s.hs : '';
+  el.set.textContent = [rTxt, setTxt, hTxt, s.sd != null && s.k !== 'prep' ? sideName(s) : ''].filter(Boolean).join(' · ');
+  P.setLine = el.set.textContent;
+  paintSide();
   el.up.textContent = upnextText(i);
   let note = s.b.note || '';
   if (s.k === 'prep') note = PL.dose(s.b) + (s.b.note ? ' · ' + s.b.note : '');
   if (s.b.side && s.k !== 'rest') note += (note ? ' · ' : '') + s.b.side;
   el.note.textContent = note;
-  if (kind === 'reps') {
+  if (P.cnt) {
+    el.time.textContent = '0';
+    el.unit.textContent = 'z ' + P.cnt.top;
+  } else if (kind === 'reps') {
     el.time.textContent = s.b.reps.replace(/ na rękę$/, '');
     el.unit.textContent = /m/.test(s.b.reps) ? (/na rękę/.test(s.b.reps) ? 'na rękę' : '') : 'powt.';
   } else el.unit.textContent = '';
@@ -1312,33 +1395,50 @@ function enterStep(i, carry) {
     speak(say);
   } else if (kind === 'hold' || kind === 'time') {
     beep('go');
+    const firstHang = (s.h || 1) === 1;
     if (s.b.lbl) speak(s.b.lbl + (kind === 'hold' && s.sets > 1 ? ', ' + s.set + ' z ' + s.sets : '') + (s.dur >= 60 ? ', ' + Math.round(s.dur / 60) + ' ' + plural(Math.round(s.dur / 60), 'minuta', 'minuty', 'minut') : ''));
-    else if (s.set === 1) speak(kind === 'time' ? 'Start' : 'Trzymaj');
-    say = (s.b.lbl || LBL[kind]) + (kind === 'hold' ? ', seria ' + s.set + ' z ' + s.sets : '');
+    else if (s.sd != null && firstHang) speak(sideName(s));
+    else if (s.set === 1 && firstHang) speak(kind === 'time' ? 'Start' : 'Trzymaj');
+    say = (s.b.lbl || LBL[kind]) + (kind === 'hold' ? ', seria ' + s.set + ' z ' + s.sets : '') + (s.hs ? ', ' + holdWord(s.b).toLowerCase() + ' ' + s.h + ' z ' + s.hs : '') + (s.sd != null ? ', ' + sideName(s).toLowerCase() : '');
   } else if (kind === 'reps') {
     beep('go');
     say = (s.b.lbl ? s.b.lbl + ', ' : 'Seria ' + s.set + ' z ' + s.sets + ', ') + s.b.reps.replace('–', ' do ');
-    speak(s.b.lbl ? s.b.lbl + ', ' + s.b.reps : 'Seria ' + s.set + (s.b.side && s.set === 1 ? '. ' + s.b.side : ''));
+    speak(s.b.lbl ? s.b.lbl + ', ' + s.b.reps : 'Seria ' + s.set + (P.cnt && P.cnt.sides ? '. ' + P.cnt.sides[0] : s.b.side && s.set === 1 ? '. ' + s.b.side : ''));
+  } else if (kind === 'rest' && s.short) {
+    // krótka przerwa między zwisami: tylko sygnał końca zwisu, bez głosu (co kilka sekund byłby za gęsto)
+    say = 'Przerwa ' + s.dur + ' ' + plural(s.dur, 'sekunda', 'sekundy', 'sekund');
+  } else if (kind === 'rest' && s.sw) {
+    speak('Zmiana. ' + sideName(s));
+    say = 'Zmiana strony, potem ' + sideName(s).toLowerCase();
   } else if (kind === 'rest') {
     speak(s.b.restLbl || 'Przerwa');
-    say = (s.b.restLbl || 'Przerwa') + ' ' + s.dur + ' sekund';
+    say = (s.b.restLbl || 'Przerwa') + ' ' + s.dur + ' ' + plural(s.dur, 'sekunda', 'sekundy', 'sekund');
   }
   el.live.textContent = say ? say.replace(' — ', ', ') : '';
 }
 function paintControls() {
-  const reps = P.kind === 'reps';
+  const reps = P.kind === 'reps', c = P.cnt;
   const cur = P.steps && P.steps[P.i];
-  el.main.textContent = reps ? ((cur && cur.b && cur.b.doneLbl) || 'Seria zrobiona') : P.paused ? 'Wznów' : 'Pauza';
-  el.main.classList.toggle('is-done-btn', reps);
-  el.main.setAttribute('aria-pressed', !reps && P.paused ? 'true' : 'false');
-  el.paused.hidden = !P.paused || reps;
-  pl.classList.toggle('is-paused', P.paused && !reps);
+  // pauza działa na zegar: czas, trzymanie i liczenie powtórzeń (seria bez liczenia czeka na „Seria zrobiona”)
+  const resume = P.paused && (!reps || !!c);
+  el.main.textContent = resume ? 'Wznów' : c ? (c.sides && c.side === 0 ? 'Zmień stronę' : 'Koniec serii') : reps ? ((cur && cur.b && cur.b.doneLbl) || 'Seria zrobiona') : 'Pauza';
+  el.main.classList.toggle('is-done-btn', reps && !resume);
+  el.main.setAttribute('aria-pressed', resume ? 'true' : 'false');
+  el.paused.hidden = !resume;
+  pl.classList.toggle('is-paused', resume);
 }
 function paint() {
   const s = P.steps[P.i];
   if (!s || s.k === 'done') return;
   const e = elapsed();
-  if (s.dur != null) {
+  if (P.cnt) {
+    const c = P.cnt;
+    el.time.textContent = String(c.n);
+    el.track.style.transform = 'scaleX(' + c.frac.toFixed(4) + ')';
+    el.sub.textContent = !c.started ? (c.side ? 'Teraz: ' + c.sides[1].toLowerCase() : 'Liczenie za chwilę')
+      : c.pend ? PL.TEMPO_NAMES[c.t] + ' od następnego powtórzenia'
+        : PL.TEMPO_NAMES[c.t] + ' · ' + String(sum(c.rh)).replace('.', ',') + ' s na powtórzenie';
+  } else if (s.dur != null) {
     el.time.textContent = fmt(s.dur - e);
     el.track.style.transform = 'scaleX(' + Math.min(1, Math.max(0, e / s.dur)).toFixed(4) + ')';
     el.sub.textContent = '';
@@ -1379,9 +1479,12 @@ function loop(ts) {
     if (ticks && c >= 1 && c <= 3 && !P.beeped[c] && s.dur > 4) { P.beeped[c] = 1; beep('tick'); }
     if (rem <= 0) { advance(Math.min(-rem, 15)); return; }
   }
+  if (P.cnt && !P.paused) { countTick(); if (P.finished || !P.open) return; }
   paint();
   if (!P.paused && P.kind !== 'rest' && !reduce && !P.ex.plain) {
-    P.animT += dt;
+    // przy liczeniu animacja idzie w tempie: jedna pętla na powtórzenie (wykrok: dwa)
+    if (P.cnt) { const per = P.ex.perLoop || 1; P.animT = P.cnt.started ? ((P.cnt.n % per) + P.cnt.frac) / per * A.prep(P.ex).total : 0; }
+    else P.animT += dt;
     drawStage(P.animT);
   }
   if (P.i > 1 && !el.hint.hidden) el.hint.hidden = true;
@@ -1393,10 +1496,10 @@ function advance(carry) {
   if (s.k === 'work' && s.b.kind !== 'reps' && n && n.k === 'rest') beep('stop');
   enterStep(P.i + 1, carry || 0);
 }
-function goNext() { if (!P.finished) advance(0); }
+function goNext() { if (P.finished) return; if (P.cnt) stopCount(true); else advance(0); }
 function goBack() {
   if (P.finished) return;
-  if (P.kind !== 'reps' && elapsed() > 3) enterStep(P.i, 0);
+  if ((P.kind !== 'reps' || P.cnt) && elapsed() > 3) enterStep(P.i, 0);
   else enterStep(Math.max(0, P.i - 1), 0);
 }
 function skipExercise() {
@@ -1407,8 +1510,126 @@ function skipExercise() {
 }
 function mainAction() {
   if (P.finished) return;
-  if (P.kind === 'reps') advance(0);
+  if (P.cnt) { if (P.paused) setPaused(false); else stopCount(false); }
+  else if (P.kind === 'reps') advance(0);
   else setPaused(!P.paused);
+}
+
+// ---------- liczenie powtórzeń w tempie ----------
+// Liczy do górnej granicy zakresu w tempie ćwiczenia (PL.rhythm): sygnał na zmianie fazy, liczba na końcu powtórzenia.
+// Po ostatnim powtórzeniu seria kończy się sama; „Koniec serii” kończy wcześniej i zapisuje, ile było.
+// Ćwiczenie na stronę liczy najpierw jedną stronę, potem drugą. Zmiana tempa działa od następnego powtórzenia.
+function countStart(s) {
+  const t = PL.tempoOf(state, s.b.ex);
+  return { top: PL.repTop(s.b.reps), sides: PL.sidesOf(s.b), side: 0, got: [], t, rh: PL.rhythm(s.b.ex, t), pend: null, go: LEAD, base: 0, n: 0, started: false, ph: 0, frac: 0 };
+}
+function countTick() {
+  const c = P.cnt, e = elapsed();
+  // po ostatnim powtórzeniu chwila na usłyszenie liczby, potem druga strona albo przerwa
+  if (c.endAt != null) { if (e >= c.endAt) { c.endAt = null; nextSide(); } return; }
+  if (e < c.go) { c.frac = 0; return; }
+  if (!c.started) { c.started = true; cue('rep'); }
+  let D = sum(c.rh);
+  const k = Math.floor((e - c.go) / D), n = Math.min(c.top, c.base + k);
+  if (n > c.n) {
+    c.n = n;
+    sayCount(n);
+    if (n >= c.top) { c.got[c.side] = n; c.endAt = e + 0.9; c.frac = 1; return; }
+    // nowe tempo od następnego powtórzenia: nowa oś czasu od tej granicy
+    if (c.pend) { c.go += k * D; c.base = n; c.rh = c.pend; c.pend = null; D = sum(c.rh); }
+    c.ph = 0;
+  }
+  const w = (e - c.go) - (c.n - c.base) * D;
+  let acc = 0, ph = 0;
+  while (ph < c.rh.length - 1 && w >= acc + c.rh[ph]) { acc += c.rh[ph]; ph++; }
+  if (ph !== c.ph) { c.ph = ph; if (ph > 0) cue('turn'); }
+  c.frac = Math.max(0, Math.min(1, w / D));
+}
+function sayCount(n) {
+  if (effMode() === 'voice' && plVoice) speak(String(n)); else cue('rep');
+  if (effMode() === 'off') buzz(40);
+}
+function cue(kind) {
+  if (effMode() === 'off' || !ac) return;
+  try {
+    const t = ac.currentTime + 0.01;
+    if (kind === 'turn') tone(620, 0.07, t, 0.16); else tone(990, 0.09, t, 0.24);
+  } catch (e) { /* brak */ }
+}
+// Koniec strony albo serii: przy ćwiczeniu na stronę najpierw druga strona, potem zapis i dalej.
+function nextSide() {
+  const c = P.cnt;
+  if (c.sides && c.side === 0) {
+    Object.assign(c, { side: 1, n: 0, base: 0, started: false, ph: 0, frac: 0, go: elapsed() + SIDE_LEAD, endAt: null });
+    if (c.pend) { c.rh = c.pend; c.pend = null; }
+    beep('next');
+    speak(c.sides[1]);
+    el.live.textContent = c.sides[1];
+    paintSide(); paintControls(); paint();
+    return;
+  }
+  keepSet(c);
+  P.cnt = null;
+  const n = P.steps[P.i + 1];
+  if (n && n.k === 'rest') beep('stop');
+  advance(0);
+}
+// Wynik serii: przy ćwiczeniu na stronę słabsza strona, a bez obu stron seria zostaje niepoliczona.
+// Pusty wynik nie zastępuje wcześniejszego (powrót do zrobionej serii i od razu „Dalej”).
+function keepSet(c) {
+  const g = c.got;
+  const v = c.sides ? (g[0] != null && g[1] != null ? Math.min(g[0], g[1]) : null) : g[0] != null ? g[0] : null;
+  if (v != null || !Object.prototype.hasOwnProperty.call(P.repsBy, P.i)) P.repsBy[P.i] = v;
+}
+// „Koniec serii” (all = false; przy pierwszej stronie „Zmień stronę”) albo „Dalej” (all = true: cała seria).
+function stopCount(all) {
+  const c = P.cnt;
+  c.got[c.side] = c.n > 0 ? c.n : null;
+  if (all) c.side = 1;
+  nextSide();
+}
+// Przerwanie treningu w trakcie serii: zostaje to, co już policzone.
+function keepCount() {
+  const c = P.cnt;
+  if (!c) return;
+  if (c.n > 0) c.got[c.side] = c.n;
+  keepSet(c);
+}
+function paintSide() {
+  const c = P.cnt, t = [P.setLine || '', c && c.sides ? c.sides[c.side] : ''].filter(Boolean).join(' · ');
+  el.set.textContent = t;
+  el.set.hidden = !t;
+}
+function paintTempo(exId) {
+  const t = PL.tempoOf(state, exId), n = PL.TEMPO_NAMES[t];
+  el.tempoT.textContent = n;
+  el.tempo.dataset.t = t;
+  el.tempo.setAttribute('aria-label', 'Tempo powtórzeń: ' + n.toLowerCase() + '. Zmień');
+}
+// Tempo zapisuje się dla ćwiczenia (bez przerysowania stron pod odtwarzaczem).
+function cycleTempo() {
+  const s = P.steps[P.i];
+  if (!s || !PL.countable(s.b)) return;
+  const nx = PL.TEMPOS[(PL.TEMPOS.indexOf(PL.tempoOf(state, s.b.ex)) + 1) % PL.TEMPOS.length];
+  PL.setTempo(state, s.b.ex, nx, now());
+  state.updated = now(); saveLocal(); persist(); syncSoon();
+  stale.blok = true;
+  if (P.cnt) { P.cnt.t = nx; const rh = PL.rhythm(s.b.ex, nx); if (P.cnt.started) P.cnt.pend = rh; else P.cnt.rh = rh; }
+  paintTempo(s.b.ex);
+  paint();
+  el.live.textContent = 'Tempo: ' + PL.TEMPO_NAMES[nx].toLowerCase();
+}
+// Policzone powtórzenia do wpisu bloku: [{ ex, n: [5, 5, 4] }] w kolejności ćwiczeń (null = seria bez liczenia).
+// Ćwiczenie bez żadnej policzonej serii (np. przerwany trening) nie trafia do wpisu.
+function repsLog() {
+  const out = [], pos = {};
+  P.steps.forEach((s, i) => {
+    if (s.k !== 'work' || !PL.countable(s.b)) return;
+    if (!(s.ii in pos)) { pos[s.ii] = out.length; out.push({ ex: s.b.ex, n: [] }); }
+    out[pos[s.ii]].n.push(Object.prototype.hasOwnProperty.call(P.repsBy, i) ? P.repsBy[i] : null);
+  });
+  const got = out.filter(r => r.n.some(v => v != null));
+  return got.length ? got : null;
 }
 
 // ---------- koniec sesji: ocena bólu, punkty, poziom, odznaki ----------
@@ -1455,6 +1676,8 @@ function finish(partial) {
     if (P.session.run) data.sec = P.measured || secs;
     const hg = BL.hangOf(b);
     if (hg) { data.mm = hg.mm; const kg = BL.hangKg(state, b); if (kg != null) data.kg = kg; }
+    const reps = repsLog();
+    if (reps) data.reps = reps;
     BL.logBlock(state, P.date, P.session.blockKey, b, data, now());
     commit();
   } else if (!P.practice) {
@@ -1619,11 +1842,12 @@ pl.addEventListener('click', e => {
     case 'skipex': skipExercise(); break;
     case 'exit': if (P.finished) { flushNote(); closePlayer(); } else openSheet(); break;
     case 'resume': closeSheet(); break;
-    case 'finish': el.sheet.hidden = true; P.paused = false; finish(true); break;
+    case 'finish': el.sheet.hidden = true; P.paused = false; keepCount(); finish(true); break;
     case 'quit': closePlayer(); break;
     case 'close': flushNote(); closePlayer(); break;
     case 'calf': { const s = nextCalf(); if (s) { flushNote(); openPlayer(s, P.date, false, P.returnFocus); } break; }
     case 'runlog': { flushNote(); const d = P.date, k = P.session.blockKey; closePlayer(); openLog(d, k); break; }
+    case 'tempo': cycleTempo(); break;
     case 'sound': {
       const order = plVoice ? ['voice', 'beep', 'off'] : ['beep', 'off'];
       const cur = order.indexOf(effMode());

@@ -35,6 +35,7 @@ const PH = [
 ];
 
 const ICO = {
+  tempo: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.7 1.8h4.6l2.7 12.4H3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 11.6l3.4-7.2M4.4 10.6h7.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
   moon: '<svg class="ico th-moon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.4 10.2A5.8 5.8 0 015.8 2.6a5.8 5.8 0 107.6 7.6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
   sun: '<svg class="ico th-sun" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.9" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 1.2v1.7M8 13.1v1.7M1.2 8h1.7M13.1 8h1.7M3.2 3.2l1.2 1.2M11.6 11.6l1.2 1.2M3.2 12.8l1.2-1.2M11.6 4.4l1.2-1.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
   x:'<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
@@ -99,7 +100,7 @@ const MOVE_SECS = [
   { id: 'ruchy-rozc', tape: 'R', chip: 'Rozciąganie', name: 'Rozciąganie', meta: 'Po biegu i pełne', c: '--p1', has: m => m.t === 'rozc' },
   { id: 'ruchy-bieg', tape: 'B', chip: 'Bieganie', name: 'Bieganie · odcinki', meta: 'Trucht, szybki bieg, marsz w odtwarzaczu biegu', c: '--p2', has: m => m.t === 'bieg' }
 ];
-const moveList = A.MOVES.filter(m => m.id !== 'zwis-15').map(m => BLOCKSJS.CAT[m.id]).filter(Boolean);
+const moveList = A.MOVES.filter(m => m.id !== 'zwis-15' && m.id !== 'zwis-otwarty-15').map(m => BLOCKSJS.CAT[m.id]).filter(Boolean);
 const moveSection = MOVE_SECS.map(sec => `<section class="phase" id="${sec.id}" style="--c:var(${sec.c})">
 <div class="phase-head"><span class="tape"><span>${sec.tape}</span></span><div><h2>${esc(sec.name)}</h2><p class="phase-meta">${esc(sec.meta)}</p></div></div>
 <div class="grid">
@@ -123,7 +124,7 @@ const player = `<div id="player" class="player" role="dialog" aria-modal="true" 
 <span class="viewtag" id="pl-view" hidden></span>
 </div>
 <div class="pl-info">
-<div class="pl-headline"><span class="pl-tape" id="pl-state">Przygotuj się</span><span class="pl-set" id="pl-set"></span></div>
+<div class="pl-headline"><span class="pl-tape" id="pl-state">Przygotuj się</span><span class="pl-set" id="pl-set"></span><button type="button" class="pl-pill pl-tempo" data-pl="tempo" id="pl-tempo" hidden>${ICO.tempo}<span id="pl-tempo-t">Średnio</span></button></div>
 <div class="pl-clock"><span class="pl-time" id="pl-time">0:10</span><span class="pl-unit" id="pl-unit"></span></div>
 <p class="pl-sub" id="pl-sub"></p>
 <div class="pl-track" aria-hidden="true"><i id="pl-track"></i></div>

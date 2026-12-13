@@ -155,7 +155,7 @@ function defaults(today) {
     snooze: null, breakAck: null, gates: {}, log: {}, morning: {}, events: [], weight: {}, weightGoal: null, weightGoalAt: 0,
     blocks: {}, week: null, weekAt: 0, days: {}, blog: {}, projects: {}, climbBase: '6a', runBase: 0, levelsAt: 0,
     cycle: { start: addDays(d, -((dow(d) + 6) % 7)), build: 3, recover: 1 }, cycleAt: 0, props: {}, rehabDone: null, rehabDoneAt: 0,
-    calf: { side: null, start: null, run: null, end: null, step: 0, since: 0, t0: 0, checks: [], am: {}, at: 0 }, rdays: {}, updated: 0
+    calf: { side: null, start: null, run: null, end: null, step: 0, since: 0, t0: 0, checks: [], am: {}, at: 0 }, rdays: {}, tempo: {}, updated: 0
   };
 }
 // Dzień z sesją barku. Sesje łydki (docs/calf.md) leżą w tym samym dzienniku, ale nie przesuwają faz, przerw ani porannej oceny barku.
@@ -386,6 +386,11 @@ function actSetStage(st, phase, day, today, rung) {
 // Rundy (obwód): cała lista ćwiczeń powtarza się rounds razy, między rundami przerwa roundRest.
 // bi = kolejne miejsce w sesji (ćwiczenie w rundzie), ii = numer ćwiczenia na liście, r = runda.
 const roundsOf = session => Math.max(1, Math.min(10, session.rounds || 1));
+// Trzymanie w seriach (zwisy 7/3): w serii rep zwisów po hold s, między nimi repRest s (krótka przerwa, short).
+// Trzymanie na stronę (side, np. zwis jednorącz): w serii najpierw jedna strona, SWITCH s na zmianę (sw), potem druga.
+const SWITCH = 10;
+const holdReps = b => (b && b.kind === 'hold' && b.rep > 1 ? b.rep : 1);
+const holdSides = b => (b && b.kind === 'hold' && sidesOf(b) ? 2 : 1);
 function steps(session) {
   const out = [], R = roundsOf(session), n = session.blocks.length;
   for (let r = 1; r <= R; r++) session.blocks.forEach((b, ii) => {
@@ -393,7 +398,15 @@ function steps(session) {
     out.push(Object.assign({ k: 'prep', dur: bi === 0 ? 10 : ii === 0 ? session.roundRest || 0 : session.gap }, base));
     if (b.kind === 'time') out.push(Object.assign({ k: 'work', set: 1, sets: 1, dur: b.dur }, base));
     else for (let s = 1; s <= b.sets; s++) {
-      out.push(Object.assign({ k: 'work', set: s, sets: b.sets, dur: b.kind === 'hold' ? b.hold : null }, base));
+      const H = holdReps(b), S = holdSides(b);
+      if (H > 1 || S > 1) {
+        for (let sd = 0; sd < S; sd++) for (let h = 1; h <= H; h++) {
+          const x = Object.assign({ set: s, sets: b.sets }, S > 1 ? { sd } : {}, H > 1 ? { h, hs: H } : {});
+          out.push(Object.assign({ k: 'work', dur: b.hold }, x, base));
+          if (h < H) out.push(Object.assign({ k: 'rest', dur: b.repRest || 3, short: true }, x, base));
+          else if (sd < S - 1) out.push(Object.assign({ k: 'rest', dur: SWITCH, sw: true }, x, base));
+        }
+      } else out.push(Object.assign({ k: 'work', set: s, sets: b.sets, dur: b.kind === 'hold' ? b.hold : null }, base));
       if (s < b.sets) out.push(Object.assign({ k: 'rest', set: s, sets: b.sets, dur: b.rest }, base));
     }
   });
@@ -409,7 +422,10 @@ function repSec(b) {
 }
 function blockSec(b) {
   if (b.kind === 'time') return b.dur;
-  if (b.kind === 'hold') return b.sets * b.hold + (b.sets - 1) * b.rest;
+  if (b.kind === 'hold') {
+    const H = holdReps(b), S = holdSides(b);
+    return b.sets * (S * (H * b.hold + (H - 1) * (b.repRest || 3)) + (S - 1) * SWITCH) + (b.sets - 1) * b.rest;
+  }
   return b.sets * repSec(b) + (b.sets - 1) * b.rest;
 }
 function seconds(session) {
@@ -419,9 +435,56 @@ function seconds(session) {
 function dose(b) {
   if (b.kind === 'time' && b.dur < 60) return b.dur + ' s';
   if (b.kind === 'time') return (b.dur % 60 ? (b.dur / 60).toFixed(1).replace('.', ',') : b.dur / 60) + ' min';
-  if (b.kind === 'hold') return b.sets + ' × ' + b.hold + ' s';
-  return b.sets + ' × ' + b.reps;
+  if (b.kind === 'hold') return b.sets + ' × ' + (holdReps(b) > 1 ? holdReps(b) + ' × ' + b.hold + '/' + (b.repRest || 3) + ' s' : b.hold + ' s');
+  // ciężar hantli (blok może go mieć przy powtórzeniach): „3 × 12–15 · 8 kg”
+  return b.sets + ' × ' + b.reps + (typeof b.kg === 'number' && b.kg > 0 ? ' · ' + String(b.kg).replace('.', ',') + ' kg' : '');
 }
+// ---------- liczenie powtórzeń i tempo (odtwarzacz) ----------
+// Odtwarzacz liczy do górnej granicy zakresu („3–5” → 5). Dystansu („30 m”, „5 km”) i skoków nie liczy.
+const hasOwn = (o, k) => !!o && typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+const NOCOUNT = { 'lydka-skoki': 1, 'lydka-skoki-1n': 1 };
+function repTop(reps) {
+  const s = String(reps == null ? '' : reps);
+  if (/\d\s*k?m\b/.test(s)) return 0;
+  const ns = s.match(/\d+/g);
+  const n = ns ? Math.max.apply(null, ns.map(Number)) : 0;
+  return n >= 1 && n <= 100 ? n : 0;
+}
+const countable = b => !!b && b.kind === 'reps' && !hasOwn(NOCOUNT, b.ex) && repTop(b.reps) > 0;
+// Tempo: sekundy faz jednego powtórzenia. Sygnał na każdej zmianie fazy, liczba na końcu powtórzenia.
+// Własny rytm z planu: negatywy (opuszczanie 3–5 s, potem na górę), wspięcia łydek (1 s w górę, 1 s na palcach, 3 s w dół),
+// pompki z blokiem (2 s zatrzymania w połowie drogi w górę). Rehabilitacja zaczyna wolno (plan: „powoli i pod kontrolą”), bloki średnio.
+const TEMPOS = ['s', 'm', 'f'];
+const TEMPO_NAMES = { s: 'Wolno', m: 'Średnio', f: 'Szybko' };
+const TEMPO_BASE = { s: [3, 3], m: [2, 2], f: [1, 1] };
+const RAISE = { s: [1, 1, 3], m: [1, 0.5, 2], f: [0.5, 0.5, 1] };
+const BLOK = { s: [3, 1, 2, 1], m: [2, 1, 2, 1], f: [1, 0.5, 2, 0.5] };
+const RHYTHMS = { negatywy: { s: [5, 3], m: [4, 3], f: [3, 3] }, 'pompki-blok': BLOK, 'pompki-blok-plus': BLOK };
+['lydka-2n', 'lydka-2n-ugiete', 'lydka-2s', 'lydka-2s-ugiete', 'lydka-1n', 'lydka-1n-ugiete', 'lydka-1s', 'lydka-1s-ugiete', 'lydka-plecak', 'lydka-siedzac']
+  .forEach(id => { RHYTHMS[id] = RAISE; });
+const rhythm = (exId, t) => (hasOwn(RHYTHMS, exId) ? RHYTHMS[exId] : TEMPO_BASE)[TEMPOS.indexOf(t) >= 0 ? t : 'm'].slice();
+const REHAB_EX = {};
+A.EX.forEach(e => { REHAB_EX[e.id] = 1; });
+const tempoDefault = exId => (hasOwn(REHAB_EX, exId) ? 's' : 'm');
+function tempoOf(st, exId) {
+  const x = st && hasOwn(st.tempo, exId) ? st.tempo[exId] : null;
+  return x && TEMPOS.indexOf(x.v) >= 0 ? x.v : tempoDefault(exId);
+}
+// Wybór zapisuje się dla ćwiczenia (w każdym bloku i w rehabilitacji), późniejszy zapis wygrywa przy scalaniu.
+function setTempo(st, exId, v, now) {
+  if (typeof exId !== 'string' || !/^[a-z0-9][a-z0-9-]{1,39}$/.test(exId) || exId in Object.prototype || TEMPOS.indexOf(v) < 0) return false;
+  st.tempo = st.tempo || {};
+  st.tempo[exId] = { v, at: now || 0 };
+  return true;
+}
+// Ćwiczenie na jedną stronę naraz („Lewa ręka, potem prawa”): kolejność stron do liczenia.
+function sidesOf(b) {
+  if (!b || !b.side) return null;
+  const m = /^(lewa|prawa)\b.*\bpotem\s+(lewa|prawa)\b/i.exec(b.side);
+  const cap = w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+  return m ? [cap(m[1]), cap(m[2])] : ['Pierwsza strona', 'Druga strona'];
+}
+
 // Pojedyncze ćwiczenie z atlasu: dawka z planu, a gdy ćwiczenia nie ma w sesjach, z opisu karty.
 function defaultBlock(exId, kg) {
   let b = null;
@@ -731,7 +794,7 @@ function parseKg(s) {
 const API = {
   START, PHASES, GATES, NAMES, GRADES, BADGES, SPTS, STREAK, PHASE_PTS, RUNG_PTS, PAIN_PTS, MORNING_PTS, COMEBACK_PTS,
   ymd, parse, addDays, diff, dow, monday, longDate, shortDate, DAYS, DSHORT, MONTHS, defaults, hasLog, isDone, doneDays, phaseDay, lastTraining, breakInfo,
-  dayPlan, steps, seconds, repSec, dose, singleSession, feet, gatesOf, bodyKg, entryPoints, gradeOf, gradeBand, progress,
+  dayPlan, steps, seconds, repSec, dose, singleSession, SWITCH, holdReps, holdSides, repTop, countable, TEMPOS, TEMPO_NAMES, rhythm, tempoDefault, tempoOf, setTempo, sidesOf, feet, gatesOf, bodyKg, entryPoints, gradeOf, gradeBand, progress,
   RIDS, phaseIds, rname, rehabItems, rehabAddable, rehabNotes, rSkip, rRemove, rAdd, rMove,
   CLIMB_STEP, RUN_LEVELS, RUN_STEP, ladder, climbLevel, runLevel,
   weightEntries, weightTrend, weightStats, weightWindow, weightOn, weightGapDay, setWeight, delWeight, setGoal, parseKg,

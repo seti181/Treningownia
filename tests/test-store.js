@@ -64,4 +64,27 @@ check('merge: rehab day changes survive a history wipe on the other device', S.m
 const rs = S.sanitize({ rdays: { '2026-11-05': { b: [{ s: 'rano' }, { s: 'rano' }, { s: 'lydka' }, { s: 'constructor' }, { s: 'sila', skip: true }], ph: 2, c: 'x', at: 5 }, 'zły': { b: [] }, '2026-11-06': { del: true, at: 3 }, '2026-11-07': { c: 'off', at: 4 } } }, '2026-11-01');
 check('sanitize: rehab day changes keep known sessions once, the calf only in c', JSON.stringify(rs.rdays['2026-11-05']) === '{"at":5,"b":[{"s":"rano"},{"s":"sila","skip":true}],"ph":2}' && rs.rdays['2026-11-06'].del && rs.rdays['2026-11-07'].c === 'off' && !('zły' in rs.rdays), JSON.stringify(rs.rdays));
 check('sanitize keeps rehab day changes through a round trip', S.canon(S.sanitize(JSON.parse(JSON.stringify(rm)), '2026-11-01')) === S.canon(rm));
+
+// tempo liczenia na ćwiczenie: późniejszy wybór wygrywa, także po wyczyszczeniu historii na drugim urządzeniu
+const t1 = base(), t2 = base();
+t1.tempo = { 'pompka-klasyczna': { v: 'f', at: T(2, 8) }, podciaganie: { v: 's', at: T(2, 8) } };
+t2.tempo = { 'pompka-klasyczna': { v: 's', at: T(2, 9) }, 'pompka-plus': { v: 'm', at: T(2, 7) } };
+const tm = S.merge(t1, t2);
+check('merge: tempo per exercise, the later choice wins', tm.tempo['pompka-klasyczna'].v === 's' && tm.tempo.podciaganie.v === 's' && tm.tempo['pompka-plus'].v === 'm' && S.canon(S.merge(t2, t1)) === S.canon(tm), JSON.stringify(tm.tempo));
+const tw = base(); tw.epoch = T(3, 8); tw.updated = T(3, 8);
+check('merge: tempo survives a history wipe on the other device', S.merge(tw, t1).tempo['pompka-klasyczna'].v === 'f');
+const ts = S.sanitize(JSON.parse('{"tempo":{"pompka-klasyczna":{"v":"f","at":4,"x":1},"podciaganie":{"v":"bardzo","at":4},"constructor":{"v":"s","at":4},"__proto__":{"v":"s","at":4},"Zły!":{"v":"m","at":4},"negatywy":"s"}}'), '2026-11-01');
+check('sanitize: tempo keeps known values for real ids only', JSON.stringify(ts.tempo) === '{"pompka-klasyczna":{"v":"f","at":4}}' && Object.getPrototypeOf(ts.tempo) === Object.prototype, JSON.stringify(ts.tempo));
+check('sanitize keeps tempo through a round trip', S.canon(S.sanitize(JSON.parse(JSON.stringify(tm)), '2026-11-01').tempo) === S.canon(tm.tempo));
+
+// zwisy w serii (7/3), strona i ciężar w ćwiczeniu bloku: edycja z jednego urządzenia przechodzi na drugie, późniejsza wygrywa
+require('../src/blocks.js');
+const blk = (at, sets, kg) => ({ id: 'palce-73', name: 'Palce: powtórzenia 7/3', kind: 'timed', t: 'palce', gap: 60, at, items: [
+  { ex: 'zwis-20', kind: 'hold', sets, hold: 7, rest: 180, rep: 6, repRest: 3 }, { ex: 'uginanie-palcow', kind: 'reps', sets: 3, reps: '12–15', rest: 60, side: 'Lewa ręka, potem prawa', kg }] });
+const h1 = base(), h2 = base();
+h1.blocks = S.sanitize({ blocks: { 'palce-73': blk(T(4, 8), 4, 8) } }, '2026-11-01').blocks;
+h2.blocks = S.sanitize({ blocks: { 'palce-73': blk(T(4, 9), 5, 10.5) } }, '2026-11-01').blocks;
+const hm = S.merge(h1, h2), hi = hm.blocks['palce-73'].items;
+check('merge: block items keep hangs per set, side and weight; the later edit wins', hi[0].sets === 5 && hi[0].rep === 6 && hi[0].repRest === 3 && hi[1].side === 'Lewa ręka, potem prawa' && hi[1].kg === 10.5 && S.canon(S.merge(h2, h1)) === S.canon(hm), JSON.stringify(hi));
+check('sanitize keeps them through a round trip', S.canon(S.sanitize(JSON.parse(JSON.stringify(hm)), '2026-11-01').blocks) === S.canon(hm.blocks));
 finish([]);

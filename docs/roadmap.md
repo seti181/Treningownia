@@ -28,6 +28,8 @@ Live at https://seti181.github.io/Treningownia/ (public repository github.com/se
 | Body weight: daily entry, 7-day average, chart, goal, pace per week, goal date, "losing too fast" note | done | weight.md |
 | Training blocks: library, default week (easy runs only until the 5 km test), planner (move, skip, add, other weeks), log form, block editor | done | blocks.md |
 | Animations for every exercise, including running and walking, in the player and the Atlas | done | blocks.md |
+| Rep counting in the player: counts out loud to the top of the range at Wolno, Średnio or Szybko (saved per exercise, also in the block editor), one side then the other, counted reps per set in the journal | done | rehab.md, blocks.md |
+| Finger blocks with progression: 7/3 repeaters, long hangs, open hand, dumbbells (weights proposed, none bought yet), one-arm hangs after rehab; their steps as proposals; the editor has hangs per set, each side on its own and a weight | done | blocks.md, rehab.md |
 | Atlas: search (no Polish letters needed, word stems) and 13 category chips (5 rehab phases, Łydka; Palce, Siła, Drążek, HIIT, Core, Rozciąganie, Bieganie) | done | architecture.md, blocks.md |
 | Pull-up bar blocks (hang now, knee raises from rehab phase 4, pull-ups after rehab), HIIT and prison workouts (Tabata, circuit, "Trening więzienny"; max 2 a week, not the day before a long run), rounds in the player and editor | done | blocks.md |
 | Run player: timed segments with voice, 5 km test timed to "Meta", "Dopisz dystans"; training paces from the test | done | blocks.md |
@@ -48,6 +50,12 @@ Items 1 to 4 are built and live (see the decision log). Item 5 was the "later an
 
 - Done: the "Koniec rehabilitacji" switch (unlocks pulling, maintenance rehab, no shoulder note on climbing). It stays off until the owner says rehab is finished.
 - Skipped: **cloud sync** (the owner's choice, 2026-11-25; data stays on the phone, backup file for safety). Waiting on the owner: **Android app** (Capacitor: needs the owner's OK for the dependency and Android Studio on the laptop); **Strava/GPX import** (only once there's a watch).
+
+## In progress (agreed with the owner on 13 December 2026)
+
+Built in three releases; the first two (rep counting and tempo; the finger blocks) are done.
+
+- **Pull-up path to the one-arm pull-up:** seven levels on rings (base, volume, strength, archer, uneven, assisted one-arm, one-arm), all after rehab and shown locked until then. Moving up is a proposal read from the counted reps (top of the range in every set in the last two sessions, effort ≤ 7, shoulder pain ≤ 2; pain ≥ 4 proposes a level down). Levels 4–7 need an extra confirmation and pause at shoulder pain ≥ 3. +25 points per new level, a badge for the first one-arm pull-up. The default week stays as it is.
 
 ## Next (to agree with the owner)
 
@@ -100,3 +108,5 @@ Items 1 to 4 are built and live (see the decision log). Item 5 was the "later an
 - 2026-12-12: rehab sessions can be changed per day, at the owner's request ("they are fixed"): on Tydzień and Dziś each shoulder or calf session can be moved, skipped, removed or added, for that date only, like the blocks. The owner chose warnings over rules: strength or the calf two days in a row shows a line, nothing moves by itself. Doses, the red-morning rule and the pain rules stay.
 - 2026-12-12: check on the calf rehab: it goes well; the level stays as it is, nothing to tune.
 - 2026-12-13: dark mode as an option, at the owner's request, with the owner's go: a moon or sun button in the header switches light and dark at once; Ustawienia → Wygląd has "Jak w telefonie" (default), "Jasny" and "Ciemny". Kept on the phone like the sound mode, not in the backup. To fit the button on phones, the wordmark next to the logo shows only when there is room. The player stays dark.
+- 2026-12-13: the owner asked for harder pull-up progressions (goal: a one-arm pull-up), more finger-strength blocks with progressive overload, every block editable, reps counted while exercising, and slow, medium and fast modes. Agreed plan in three releases (see In progress), with the owner's answers: the pull-up path shows locked during rehab; levels 4–7 need an extra confirmation and stop at shoulder pain ≥ 3; no dumbbells yet, so the app proposes weights to buy; tempos 3 + 3, 2 + 2 and 1 + 1 s are right; +25 points per pull-up level and a badge for the first one-arm pull-up; the default week stays. Release 1 built: rep counting and tempo. Rehab exercises start slow because the plan says "powoli i pod kontrolą"; negatives and calf raises keep the plan's own rhythm; no dose changes.
+- 2026-12-13: release 2 built: the finger blocks (7/3, long hangs, open hand, dumbbells, one-arm hangs after rehab) with their own proposal steps; dumbbell steps read the counted reps. Proposed dumbbells to buy: an adjustable 2 × 20 kg set, starting at about 8 kg for finger curls and 2 kg for wrist extensions. The editor gained hangs per set, each side on its own and a weight; saving no longer drops a run's segments and zone or a hang's weight off (both were lost before). One-arm hangs stay out of the hang records and the finger chart. The hangboard animation was fixed: the hands now reach the edge.

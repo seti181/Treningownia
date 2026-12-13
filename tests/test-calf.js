@@ -48,7 +48,7 @@ const toDone = async page => { let n = 0; while (!(await page.isVisible('#pl-don
   await page.click('#dn-calf'); await page.clock.runFor(300);
   ok('2 the calf session runs in the same player', (await page.isVisible('#pl-body')) && (await t('#pl-name')) === 'Wspięcia na palce' && (await t('#pl-ex')) === 'Ćwiczenie 1 z 3', await t('#pl-name'));
   await page.click('[data-pl="next"]'); await page.clock.runFor(300);
-  ok('2 15 repetitions, close-up figure', (await t('#pl-time')) === '15' && (await page.locator('#pl-svg .bd').count()) > 5);
+  ok('2 15 repetitions counted from 0, slow, close-up figure', (await t('#pl-time')) === '0' && (await t('#pl-unit')) === 'z 15' && (await t('#pl-tempo-t')) === 'Wolno' && (await page.locator('#pl-svg .bd').count()) > 5, await t('#pl-time') + ' ' + await t('#pl-unit'));
   await page.screenshot({ path: OUT + 'l-04-player.png' });
   await toDone(page);
   ok('2 the question is about the calf, no second calf button', (await t('#dn-q')) === 'Jak mocno bolała łydka?' && !(await page.isVisible('#dn-calf')) && /jak łydka po treningu/.test(await t('#dn-saved')));

@@ -627,6 +627,8 @@ fieldset.fld > legend { padding: 0; margin-bottom: 6px; font-weight: 800; font-s
 .ed-row { gap: 8px; }
 .fld.xs { flex: 1 1 90px; }
 .ed-row .fld.xs:first-child { flex-basis: 140px; }
+/* tempo: szersze pole, żeby „Średnio” się mieściło; w wąskim wierszu schodzi niżej zamiast ściskać etykiety */
+.ed-row .fld.xs.ed-tempo { flex-basis: 130px; }
 .ed-add { align-items: flex-end; }
 
 /* ---------- Dziennik ---------- */

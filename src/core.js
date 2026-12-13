@@ -55,9 +55,13 @@ function P(over) {
   return p;
 }
 function mixLimb(A, B, t) {
-  if (A.ik && B.ik) return { ik: lerp(A.ik, B.ik, t), pole: slerp(A.pole, B.pole, t) };
-  if (A.a && B.a) return { a: slerp(A.a, B.a, t), b: slerp(A.b, B.b, t) };
-  return t < 0.5 ? A : B;
+  let o;
+  if (A.ik && B.ik) o = { ik: lerp(A.ik, B.ik, t), pole: slerp(A.pole, B.pole, t) };
+  else if (A.a && B.a) o = { a: slerp(A.a, B.a, t), b: slerp(A.b, B.b, t) };
+  else return t < 0.5 ? A : B;
+  // nadgarstek (uginanie palców, prostowanie nadgarstka): obie pozy mają w
+  if (A.w && B.w) { o.w = slerp(A.w, B.w, t); o.wl = lerpN(A.wl || L.hand, B.wl || L.hand, t); }
+  return o;
 }
 function mix(A, B, t) {
   return {
@@ -105,8 +109,10 @@ function solve(p) {
     let E, H;
     if (spec.ik) { const r = ik2(S, spec.ik, L.ua, L.fa + L.hand, spec.pole); E = r.E; H = r.W; }
     else { E = add(S, mul(norm(spec.a), L.ua)); H = add(E, mul(norm(spec.b), L.fa + L.hand)); }
-    const fd = norm(sub(H, E));
-    return { S, E, W: add(E, mul(fd, L.fa)), H, fd };
+    const fd = norm(sub(H, E)), W = add(E, mul(fd, L.fa));
+    // zgięty nadgarstek: w = kierunek dłoni od nadgarstka, wl = długość do środka chwytu (hantla w palcach)
+    if (spec.w) H = add(W, mul(norm(spec.w), spec.wl || L.hand));
+    return { S, E, W, H, fd };
   }
   function leg(Hp, spec, fdir) {
     let K, A;
@@ -128,6 +134,7 @@ function pt(s, n) {
     case 'lS': return s.lS; case 'rS': return s.rS;
     case 'lE': return s.la.E; case 'rE': return s.ra.E;
     case 'lH': return s.la.H; case 'rH': return s.ra.H;
+    case 'lFa': return lerp(s.la.E, s.la.W, 0.55); // przedramię (zginacze palców)
     case 'lK': return s.ll.K; case 'rK': return s.rl.K;
     case 'neck': return s.neck; case 'root': return s.root; case 'head': return s.headC;
     case 'lArm': return add(s.lS, add(mul(s.up, -9), add(mul(s.left, -4), mul(s.fwd, -1))));
@@ -942,9 +949,9 @@ const MOVES = [
     cam: { az: 28, el: 8 },
     props: [...HG_PROPS, { t: 'glow', at: 'lH', r: 12 }, { t: 'arrow', at: 'lS', off: [0, 6, -9], dir: [0, -1, 0], len: 10 }],
     seq: [
-      { p: HG(84, [3, 1], 1, 45), h: 0.8 },
-      { p: HG(97, [-3, -1], 1, 45), m: 1.0, h: 2.6, eff: 1, glow: 1, badge: 'TRZYMAJ' },
-      { p: HG(84, [3, 1], 1, 45), m: 0.9, h: 0.5 }
+      { p: HG(100, [3, 1], 1, 45), h: 0.8 },
+      { p: HG(107, [-3, -1], 1, 45), m: 1.0, h: 2.6, eff: 1, glow: 1, badge: 'TRZYMAJ' },
+      { p: HG(100, [3, 1], 1, 45), m: 0.9, h: 0.5 }
     ]
   },
   {
@@ -1205,7 +1212,7 @@ MOVES.push(
   { id: 'przysiad', dose: '3 × 15', load: 'Masa ciała', cam: { az: 28, el: 8 }, seq: [{ p: STAND_SQ, h: 0.3 }, { p: SQ_DOWN, m: 1.0, h: 0.15 }, { p: STAND_SQ, m: 0.9, h: 0.2 }] },
   { id: 'pajacyk', dose: '1–3 min', load: 'Masa ciała', cam: { az: 80, el: 6 }, path: false, seq: [{ p: JJ(false), m: 0.28, h: 0.05 }, { p: JJ(true), m: 0.28, h: 0.05 }], rep: 1 },
   {
-    id: 'wykrok', dose: '3 × 20', load: 'Masa ciała · na zmianę nogi', cam: { az: 22, el: 8 }, path: false,
+    id: 'wykrok', dose: '3 × 20', load: 'Masa ciała · na zmianę nogi', cam: { az: 22, el: 8 }, path: false, perLoop: 2, // pętla: lewa i prawa noga = 2 powtórzenia
     seq: [{ p: STAND_SQ, h: 0.2 }, { p: LUNGE(1), m: 0.9, h: 0.15 }, { p: STAND_SQ, m: 0.8, h: 0.2 }, { p: LUNGE(-1), m: 0.9, h: 0.15 }, { p: STAND_SQ, m: 0.8, h: 0.2 }], rep: 1
   },
   {
@@ -1227,6 +1234,59 @@ MOVES.push(
 const zw15 = Object.assign({}, MOVES[1], { id: 'zwis-15' });
 delete zw15._tl; delete zw15._vb;
 MOVES.splice(2, 0, zw15);
+// otwarty chwyt: ten sam zwis (w atlasie tylko 20 mm)
+['zwis-otwarty-20', 'zwis-otwarty-15'].forEach((id, i) => {
+  const m = Object.assign({}, MOVES[1], { id });
+  delete m._tl; delete m._vb;
+  MOVES.splice(3 + i, 0, m);
+});
+// zwis jednorącz: lewa ręka na listwie, prawa wzdłuż ciała, stopy na wadze łazienkowej postawionej na krześle
+const HG1 = (rootY, sc) => P({
+  root: [-5, rootY, 0], scap: { l: sc, r: [0, 0] }, head: [0.05, 1, 0.08],
+  lA: { ik: [13, HGY, 3], pole: [1, 0, 0.3] }, rA: { a: [-0.3, -1, 0.1], b: [-0.2, -1, 0.25] },
+  lL: { ik: [8, 50, 36], pole: [0.1, 0.2, 1] }, rL: { ik: [-12, 50, 36], pole: [-0.1, 0.2, 1] },
+  lF: [0.12, -0.1, 1], rF: [-0.12, -0.1, 1]
+});
+// siad na krześle, lewe przedramię na udzie, dłoń poza kolanem; w = kierunek dłoni od nadgarstka (hantla w palcach)
+const WR = w => P({
+  root: [0, 53, 0], pitch: 36, head: [0, 0.5, 0.87],
+  lA: { a: [0.04, -1, -0.04], b: [0.02, -0.06, 1], w, wl: 10 }, rA: { a: [-0.1, -1, -0.04], b: [-0.05, -0.08, 1] },
+  lL: { ik: [12, 8, 48], pole: [0, 1, 0.5] }, rL: { ik: [-12, 8, 48], pole: [0, 1, 0.5] }, lF: [0.05, -0.1, 1], rF: [-0.05, -0.1, 1]
+});
+const WR_CHAIR = { t: 'box', c: [0, 22, -2], h: [20, 22, 19] };
+MOVES.push(
+  {
+    id: 'zwis-1r', dose: '5 × 7 s na rękę', load: 'Stopy na wadze: ok. 7 z 10',
+    cam: { az: 28, el: 8 },
+    props: [HG_PROPS[0], HG_PROPS[1], HG_PROPS[2], { t: 'scale', c: [0, 46.5, 36], h: [17, 2.5, 14] }, { t: 'glow', at: 'lH', r: 12 }, { t: 'arrow', at: 'lS', off: [0, 6, -9], dir: [0, -1, 0], len: 10 }],
+    seq: [
+      { p: HG1(100, [3, 1]), h: 0.8 },
+      { p: HG1(107, [-3, -1]), m: 1.0, h: 2.6, eff: 1, glow: 1, badge: 'TRZYMAJ' },
+      { p: HG1(100, [3, 1]), m: 0.9, h: 0.5 }
+    ]
+  },
+  {
+    id: 'uginanie-palcow', dose: '3 × 12–15 na rękę', load: 'Hantla, na start ok. 8 kg',
+    cam: { az: 4, el: 10 }, path: false,
+    props: [WR_CHAIR, { t: 'db', hand: 'l', ax: [1, 0, 0] }, { t: 'glow', at: 'lFa', r: 10 }],
+    seq: [
+      { p: WR([0, -0.45, 0.89]), h: 0.3 },
+      { p: WR([0, -0.97, 0.26]), m: 0.9, h: 0.2, mbadge: 'DO CZUBKÓW PALCÓW' },
+      { p: WR([0, 0.62, 0.78]), m: 1.1, h: 0.4, glow: 1, badge: 'ZACIŚNIJ' },
+      { p: WR([0, -0.45, 0.89]), m: 1.0, h: 0.1 }
+    ]
+  },
+  {
+    id: 'prostowanie-nadgarstka', dose: '2 × 15 na rękę', load: 'Lekka hantla, ok. 2 kg',
+    cam: { az: 4, el: 10 }, path: false,
+    props: [WR_CHAIR, { t: 'db', hand: 'l', ax: [1, 0, 0] }, { t: 'glow', at: 'lFa', r: 10 }],
+    seq: [
+      { p: WR([0, -0.85, 0.53]), h: 0.3 },
+      { p: WR([0, 0.55, 0.84]), m: 1.0, h: 0.4, glow: 1, badge: 'W GÓRĘ' },
+      { p: WR([0, -0.85, 0.53]), m: 1.4, h: 0.1, mbadge: 'POWOLI' }
+    ]
+  }
+);
 
 // =====================================================================
 // REHABILITACJA ŁYDKI (docs/calf.md): widok z prawej strony, zbliżenie na nogi, ćwicząca noga to prawa
@@ -1309,7 +1369,7 @@ EX.push(
     ['Nisko, kilka centymetrów nad ziemią', 'Odbicie i lądowanie na palcach', 'Potem druga noga'], { props: calfProps({ one: true }).slice(1), seq: calfHop(true), rep: 2 })
 );
 
-const API = { EX, MOVES, render, view, evalAt, stillTime, prep };
+const API = { EX, MOVES, render, view, evalAt, stillTime, prep, solve };
 G.ATLAS = API;
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

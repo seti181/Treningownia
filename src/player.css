@@ -37,6 +37,10 @@ body.in-player { overflow: hidden; }
 .pl-track { height: 6px; background: var(--bar-track); overflow: hidden; -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 calc(5% - 3px), transparent calc(5% - 3px) 5%); mask-image: repeating-linear-gradient(90deg, #000 0 calc(5% - 3px), transparent calc(5% - 3px) 5%); }
 .player[data-kind="rest"] .pl-track i, .player[data-kind="prep"] .pl-track i { background: var(--ink); }
 .player[data-kind="reps"] .pl-track { visibility: hidden; }
+/* liczenie powtórzeń: pasek pokazuje bieżące powtórzenie, przycisk tempa na końcu wiersza stanu */
+.player.is-count .pl-track { visibility: visible; }
+.pl-tempo { margin-left: auto; }
+.pl-tempo[data-t="s"], .pl-tempo[data-t="f"] { border-color: var(--volt); }
 .pl-name { font-family: var(--body); font-weight: 800; font-size: clamp(20px, 5.6vw, 28px); line-height: 1.2; margin: 6px 0 0; }
 .pl-note { margin: 0; font-weight: 600; font-size: 15px; color: var(--muted); }
 .pl-note:empty { display: none; }
@@ -91,6 +95,9 @@ body.in-player { overflow: hidden; }
 @media (max-width: 379px) {
   .pl-snd { width: 44px; padding: 0; justify-content: center; }
   .pl-snd .pl-pill-t { display: none; }
+  /* tempo bez ikony: mieści się w jednym wierszu ze stanem i serią (z nazwą strony schodzi niżej) */
+  .pl-tempo .ico { display: none; }
+  .pl-tempo { padding: 0 10px; }
   .pl-btn .t { display: none; }
   .pl-ctl { grid-template-columns: 1fr 2.4fr 1fr; }
 }

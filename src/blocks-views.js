@@ -74,6 +74,8 @@ function detail(e, st, d) {
     const t = hangText(st, d, e);
     if (t) out.push(t);
   }
+  // powtórzenia policzone w odtwarzaczu: „Podciąganie 5, 5, 4”
+  if (e.reps && e.reps.length) e.reps.forEach(r => out.push(BL.exName(r.ex) + ' ' + r.n.map(v => (v == null ? '–' : v)).join(', ')));
   if (!e.sec && e.dur) out.push(Math.max(1, Math.round(e.dur / 60)) + ' min');
   if (e.rpe != null) out.push('wysiłek ' + e.rpe + '/10');
   if (e.pain != null) out.push('ból ' + e.pain + '/10');
@@ -539,6 +541,9 @@ function editorHTML(st, ui) {
   if (ed.kind !== 'timed') {
     h += `<div class="row"><label class="fld sm"><span>Czas (min)</span><input type="text" id="ed-min" inputmode="numeric" maxlength="3" autocomplete="off" value="${esc(ed.min == null ? '' : ed.min)}"></label>` +
       (ed.kind === 'run' ? `<label class="fld sm"><span>Dystans (km, opcjonalnie)</span><input type="text" id="ed-km" inputmode="decimal" maxlength="6" autocomplete="off" value="${esc(ed.km == null ? '' : ed.km)}"></label>` : '') + '</div>';
+    // odcinki biegu (rozgrzewka, przebieżki …) zostają przy zapisie; jeden odcinek dostaje nowy czas
+    const segs = ed.kind === 'run' && Array.isArray(ed.runItems) ? ed.runItems : [];
+    if (segs.length > 1) h += `<p class="wq-h">Odcinki w odtwarzaczu zostają bez zmian: ${esc(segs.map(s => s.lbl || BL.exName(s.ex)).join(', '))}. Czas bloku liczy się z nich.</p>`;
   } else {
     h += `<div class="row"><label class="fld sm"><span>Przerwa między ćwiczeniami (s)</span><input type="text" id="ed-gap" inputmode="numeric" maxlength="3" autocomplete="off" value="${esc(ed.gap == null ? '' : ed.gap)}"></label></div>`;
     h += `<div class="row"><label class="fld sm"><span>Rundy</span><input type="text" id="ed-rounds" inputmode="numeric" maxlength="2" autocomplete="off" value="${esc(ed.rounds == null ? '1' : ed.rounds)}"${ui.edErr === 'rounds' ? ' aria-invalid="true"' : ''}></label>` +
@@ -546,12 +551,20 @@ function editorHTML(st, ui) {
     h += '<ol class="ed-items">';
     (ed.items || []).forEach((it, i) => {
       const nm = BL.exName(it.ex);
-      const f = (fld, label, val, w) => `<label class="fld xs"><span>${label}</span><input type="text" class="ed-f" data-i="${i}" data-f="${fld}" inputmode="${fld === 'reps' || fld === 'note' ? 'text' : 'numeric'}" maxlength="${w || 4}" autocomplete="off" value="${esc(val == null ? '' : val)}"></label>`;
+      const f = (fld, label, val, w, im, hide) => `<label class="fld xs"${hide ? ' hidden' : ''}><span>${label}</span><input type="text" class="ed-f" data-i="${i}" data-f="${fld}" inputmode="${im || (fld === 'reps' || fld === 'note' ? 'text' : 'numeric')}" maxlength="${w || 4}" autocomplete="off" value="${esc(val == null ? '' : val)}"></label>`;
+      // zwisy w serii (7/3): przerwa w serii widać dopiero przy 2 i więcej razy (przełącza ją trainer.js bez przerysowania)
+      const rep = it.rep == null ? 1 : it.rep, many = parseInt(rep, 10) > 1;
+      const kg = typeof it.kg === 'number' ? String(it.kg).replace('.', ',') : it.kg;
+      const sides = it.sides != null ? !!it.sides : !!it.side;
       h += `<li class="ed-it"><div class="ed-top"><b>${i + 1}. ${esc(nm)}</b><span class="ed-btns"><button type="button" class="icon-btn" data-act="ed-up" data-i="${i}" aria-label="W górę: ${esc(nm)}"${i ? '' : ' disabled'}>${UP}</button>` +
         `<button type="button" class="icon-btn" data-act="ed-down" data-i="${i}" aria-label="W dół: ${esc(nm)}"${i < ed.items.length - 1 ? '' : ' disabled'}>${DOWN}</button><button type="button" class="icon-btn" data-act="ed-del" data-i="${i}" aria-label="Usuń: ${esc(nm)}">${ICON.trash}</button></span></div>` +
         `<div class="row ed-row"><label class="fld xs"><span>Typ</span><select class="ed-f" data-i="${i}" data-f="kind"><option value="hold"${it.kind === 'hold' ? ' selected' : ''}>Trzymanie</option><option value="reps"${it.kind === 'reps' ? ' selected' : ''}>Powtórzenia</option><option value="time"${it.kind === 'time' ? ' selected' : ''}>Czas</option></select></label>` +
         (it.kind === 'time' ? f('dur', 'Czas (s)', it.dur) : f('sets', 'Serie', it.sets) + (it.kind === 'hold' ? f('hold', 'Sekundy', it.hold) : f('reps', 'Powtórzenia', it.reps, 12)) + f('rest', 'Przerwa (s)', it.rest)) +
-        `</div><label class="fld"><span>Uwagi</span><input type="text" class="ed-f" data-i="${i}" data-f="note" maxlength="80" autocomplete="off" value="${esc(it.note || '')}"></label></li>`;
+        (it.kind === 'hold' ? f('rep', 'Razy w serii', rep, 2) + f('repRest', 'Przerwa w serii (s)', it.repRest == null ? 3 : it.repRest, 2, '', !many) : '') +
+        (it.kind === 'reps' ? f('kg', 'Ciężar (kg)', kg, 5, 'decimal') : '') +
+        (it.kind === 'reps' && PL.countable(it) ? `<label class="fld xs ed-tempo"><span>Tempo</span><select class="ed-f" data-i="${i}" data-f="tempo">${PL.TEMPOS.map(t => `<option value="${t}"${(it.tempo || PL.tempoOf(st, it.ex)) === t ? ' selected' : ''}>${PL.TEMPO_NAMES[t]}</option>`).join('')}</select></label>` : '') +
+        '</div>' + (it.kind === 'time' ? '' : `<label class="check ed-chk"><input type="checkbox" class="ed-f" data-i="${i}" data-f="sides"${sides ? ' checked' : ''}><span>Każda strona osobno</span></label>`) +
+        `<label class="fld"><span>Uwagi</span><input type="text" class="ed-f" data-i="${i}" data-f="note" maxlength="80" autocomplete="off" value="${esc(it.note || '')}"></label></li>`;
     });
     h += '</ol>';
     if (ui.edAdd) {
@@ -561,8 +574,9 @@ function editorHTML(st, ui) {
         `<button type="button" class="chip-btn primary" data-act="ed-add">Dodaj</button><button type="button" class="chip-btn" data-act="ed-add-open" data-v="0">Anuluj</button></div>`;
     } else h += `<button type="button" class="chip-btn" data-act="ed-add-open" data-v="1">${PLUS}Dodaj ćwiczenie</button>`;
   }
-  const err = { name: 'Wpisz nazwę bloku.', items: 'Dodaj co najmniej jedno ćwiczenie.', num: 'Sprawdź liczby: serie, sekundy i przerwy to liczby całkowite.', rounds: 'Rundy: od 1 do 10. Przerwa między rundami: od 0 do 300 s.' }[ui.edErr] || '';
-  h += `<p class="wq-h${err ? ' is-err' : ''}" id="ed-h"${err ? ' role="alert"' : ''}>${esc(err || (ed.kind === 'timed' ? 'Ćwiczenia z zegarem prowadzi odtwarzacz: głos, sygnały i przerwy.' : ''))}</p>`;
+  const hasReps = ed.kind === 'timed' && (ed.items || []).some(it => it.kind === 'reps' && PL.countable(it));
+  const err = { name: 'Wpisz nazwę bloku.', items: 'Dodaj co najmniej jedno ćwiczenie.', num: 'Sprawdź liczby: serie, sekundy i przerwy to liczby całkowite.', rounds: 'Rundy: od 1 do 10. Przerwa między rundami: od 0 do 300 s.', kg: 'Ciężar: od 0,5 do 60 kg albo puste pole.' }[ui.edErr] || '';
+  h += `<p class="wq-h${err ? ' is-err' : ''}" id="ed-h"${err ? ' role="alert"' : ''}>${esc(err || (ed.kind === 'timed' ? 'Ćwiczenia z zegarem prowadzi odtwarzacz: głos, sygnały i przerwy.' + (hasReps ? ' Powtórzenia liczy w wybranym tempie; tempo zapisuje się dla ćwiczenia, w każdym bloku.' : '') : ''))}</p>`;
   h += `<button type="button" class="go" data-act="ed-save">Zapisz blok</button><div class="choices"><button type="button" class="chip-btn" data-act="ed-cancel">Anuluj</button></div></form>`;
   return h;
 }

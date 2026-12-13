@@ -109,4 +109,14 @@ const sd = Object.assign(PL.defaults('2026-11-01'), { phase: 5, phaseStart: '202
 check('after rehab: maintenance Mon/Thu, no light days in the plan', ids('2027-01-11', sd) === 'sila' && ids('2027-01-12', sd) === '');
 const hs = V.todayHTML(sc, TUE2, 'x', 0, PL.progress(sc, TUE2));
 check('Today: rehab cards can be moved and skipped', /data-act="r-move-open"[^>]*data-s="sila"/.test(hs) && /data-act="r-skip"[^>]*data-s="sila"/.test(hs));
+
+// liczenie powtórzeń i tempo
+check('count: to the top of the range, never distances', PL.repTop('3–5') === 5 && PL.repTop('10') === 10 && PL.repTop('12–15') === 15 && PL.repTop('30 m') === 0 && PL.repTop('20 m na rękę') === 0 && PL.repTop('5 km') === 0 && PL.repTop('') === 0 && PL.repTop(null) === 0 && PL.repTop('500') === 0);
+check('count: reps only, no hops', PL.countable({ ex: 'pompka-klasyczna', kind: 'reps', reps: '10–12' }) && !PL.countable({ ex: 'lydka-skoki', kind: 'reps', reps: '10' }) && !PL.countable({ ex: 'pompka-klasyczna', kind: 'hold', hold: 10 }) && !PL.countable({ ex: 'spacer-farmera', kind: 'reps', reps: '30 m' }) && !PL.countable(null));
+check('tempo: rehab exercises start slow (the plan: slowly and under control), the rest medium', PL.tempoDefault('podciaganie') === 's' && PL.tempoDefault('wioslowanie') === 's' && PL.tempoDefault('lydka-2n') === 's' && PL.tempoDefault('pompka-klasyczna') === 'm');
+check('tempo: seconds per phase, own rhythms for negatives, calf raises and the push-up pause', PL.rhythm('pompka-klasyczna', 's').join() === '3,3' && PL.rhythm('pompka-klasyczna', 'm').join() === '2,2' && PL.rhythm('pompka-klasyczna', 'f').join() === '1,1' && PL.rhythm('negatywy', 's').join() === '5,3' && PL.rhythm('lydka-1n', 's').join() === '1,1,3' && PL.rhythm('pompki-blok', 'm').join() === '2,1,2,1' && PL.rhythm('pompka-klasyczna', 'zzz').join() === '2,2' && PL.rhythm('constructor', 's').join() === '3,3');
+const stt = PL.defaults('2026-12-01');
+check('tempo: saved per exercise, wrong ids and values refused', PL.tempoOf(stt, 'pompka-klasyczna') === 'm' && PL.setTempo(stt, 'pompka-klasyczna', 'f', 5) && PL.tempoOf(stt, 'pompka-klasyczna') === 'f' && stt.tempo['pompka-klasyczna'].at === 5 &&
+  !PL.setTempo(stt, 'constructor', 'f', 6) && !PL.setTempo(stt, '__proto__', 's', 6) && !PL.setTempo(stt, 'pompka-plus', 'x', 6) && !PL.setTempo(stt, 'Zły!', 's', 6) && PL.tempoOf(stt, 'toString') === 'm' && Object.keys(stt.tempo).join() === 'pompka-klasyczna');
+check('sides: left then right as the plan says, otherwise first and second', PL.sidesOf({ side: 'Lewa ręka, potem prawa' }).join() === 'Lewa,Prawa' && PL.sidesOf({ side: 'Prawa noga, potem lewa' }).join() === 'Prawa,Lewa' && PL.sidesOf({ side: 'Każda strona' }).join() === 'Pierwsza strona,Druga strona' && PL.sidesOf({ side: '' }) === null && PL.sidesOf(null) === null);
 finish([]);

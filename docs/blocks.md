@@ -37,6 +37,12 @@ Code: `src/blocks.js` (logic, `window.BLOCKS`), `src/blocks-views.js` (screens, 
 - While calf rehab is on there are no run proposals and no 5 km test, and the calf's own proposals come first, also in a recovery week (docs/calf.md).
 - **Proposals** (`proposals`, card "Propozycje" on Dziś, "Przyjmij" / "Nie teraz"). Nothing changes on its own; a declined proposal comes back after 7 days (`props[id] = { s, d, at, text }`); accepted ones change the block (like the editor) or the day plan and show in Dziennik as "Zmiana planu".
   - Hangboard: last 2 sessions of the block (since its last change) rated effort ≤ 6 and pain ≤ 2 → first 2 kg less weight off per step (while hanging with weight off), then +2 s per hang up to 15 s, then 20 mm → 15 mm at 10 s (the load is cleared, to be measured again). **After "Koniec rehabilitacji"** (owner, 25 November 2026): on 15 mm at 15 s with a measured load ≥ 0 → **+2 kg added** (a backpack, weighed on the bathroom scale) and back to 10 s, then +2 s per hang to 15 s, then +2 kg again; it stops at +10 kg (`HANG_ADD_MAX`) until the owner decides more. A fingers card with added weight ahead says "Plecak z obciążeniem: zważ go na wadze łazienkowej przed treningiem."
+  - The other finger blocks (owner, 13 December 2026; `fingerStep`, one step at a time, same "two easy sessions" rule; the proposal id holds the state it starts from, so the same numbers in a later cycle give a new proposal):
+    - **7/3 repeaters** (a hold with `rep`): less weight off (2 kg a step) → +1 set up to 5 → 15 mm with 3 sets → after rehab +2 kg and back to 3 sets, up to +10 kg.
+    - **Long hangs** (hold ≥ 20 s): +5 s per hang up to 30 s → less weight off and back to 20 s → 15 mm at 20 s. No added weight.
+    - **Open hand** (`zwis-otwarty-20`): like the 20 mm hangs, on to `zwis-otwarty-15` (`NEXT_MM`).
+    - **One arm** (`zwis-1r`, after rehab only): less weight off only; the next step is a talk with the owner.
+  - **Dumbbells** (`weightStep`, any finger block with a reps item that has `kg`): the last 2 sessions rated effort ≤ 7, pain ≤ 2, and every set counted at the top of the range in both (a one-hand set counts the weaker hand) → +1 kg below 5 kg, +2,5 kg from 5 kg (a 1,25 kg plate each side). Nothing counted, no step: the player has to count. Id `hantle:<block>:<exercise>:<kg>`.
   - Strength blocks: last 2 sessions effort ≤ 6, pain ≤ 2 → +1 rep in every reps item, +5 s on holds (max 60 s).
   - Easy runs: last 2 runs effort ≤ 4 → +5 min (max 60). Long run: last run effort ≤ 5 → +5 min (max 120).
   - 5 km test: after 6 logged runs, no test in 8 weeks → replace the next easy run from next Monday with the test.
@@ -73,11 +79,12 @@ Code: `src/blocks.js` (logic, `window.BLOCKS`), `src/blocks-views.js` (screens, 
 - % of body weight = (body weight + kg) / body weight, with the weight logged nearest that day (`bodyKg`, up to 30 days away). Computed when shown, never stored.
 - The player logs the next load by itself (`hangKg`: the newer of the last session on that edge and the block's target `kg`, which a proposal sets); the done screen says it ("Zapisane: odciążenie 10 kg, 86% wagi") with "Zmień obciążenie" / "Dopisz obciążenie", which opens the log form on the load field (live readout "Wisisz na 60 kg z 70 kg: 86% wagi").
 - The Dziś card shows the load for the next session. Records: "Najmocniejszy zwis 20 mm" and "… 15 mm" (`zwis20`, `zwis15`, in % of body weight); losing weight shows up as progress.
+- Open-hand hangs, 7/3 repeaters and long hangs log on their edge like the 20 mm hangs. One-arm hangs (`ONE_ARM`) log their load too, but stay out of the records and the finger chart (`twoHands`): their % of body weight isn't comparable with two hands.
 
 ## After rehab (`rehabDone`)
 
 - Rehabilitacja barku page → "Koniec rehabilitacji" (with a confirmation; can be undone). Sets `rehabDone` (date, synced by `rehabDoneAt`) and moves the rehab to phase 5 (maintenance).
-- Effects: blocks with `afterRehab` appear (the built-in "Podciąganie": active hang 3 × 10 s, pull-ups 4 × 3–5, ring rows 3 × 8–10, doses from the rehab plan's last phase; "Drążek: podciąganie" on the door-frame bar: overhand 4 × 3–5, underhand 3 × 3–5, hanging leg raises 3 × 5); the climbing card loses the shoulder reminder (`climbNote`); Dziś and Tydzień show only the maintenance sessions, not the light days.
+- Effects: blocks with `afterRehab` appear (the built-in "Podciąganie": active hang 3 × 10 s, pull-ups 4 × 3–5, ring rows 3 × 8–10, doses from the rehab plan's last phase; "Drążek: podciąganie" on the door-frame bar: overhand 4 × 3–5, underhand 3 × 3–5, hanging leg raises 3 × 5; "Palce: jednorącz", one-arm hangs); the climbing card loses the shoulder reminder (`climbNote`); Dziś and Tydzień show only the maintenance sessions, not the light days.
 - While rehab is on, `afterRehab` blocks are hidden everywhere (library, pickers, pattern editor).
 - `fromPhase: n` unlocks a block from rehab phase n (or after rehab): "Drążek: brzuch" (hanging knee raises need an active hang, which the rehab plan brings in phase 4). Before that the library names it under Siła ("Od fazy 4 rehabilitacji: …"). The owner confirmed this gate on 30 November 2026.
 
@@ -124,7 +131,7 @@ Four per Monday–Sunday week, shown on Dziś (compact), Tydzień (for the week 
 
 ## Personal records (`BLOCKS.records(entries)`)
 
-Longest run, best pace on runs of 5+ km and of 10+ km, most km in a week, hardest grade, most routes in one session, hardest OS or flash, strongest hang on 20 mm and on 15 mm (% of body weight). The climbing and finger records count towards the climbing level. The first value only sets the bar; each later improvement is an event worth +10 (`REC_PTS`) on its day (`progress().recordEvents`). A week-km record counts once per week. Postęp lists the current records; Dziennik shows each record on its day; the toast after saving and the player's done screen name new records and challenges.
+Longest run, best pace on runs of 5+ km and of 10+ km, most km in a week, hardest grade, most routes in one session, hardest OS or flash, strongest hang on 20 mm and on 15 mm (% of body weight, both hands). The climbing and finger records count towards the climbing level. The first value only sets the bar; each later improvement is an event worth +10 (`REC_PTS`) on its day (`progress().recordEvents`). A week-km record counts once per week. Postęp lists the current records; Dziennik shows each record on its day; the toast after saving and the player's done screen name new records and challenges.
 
 ## Kinds
 
@@ -137,16 +144,19 @@ Longest run, best pace on runs of 5+ km and of 10+ km, most km in a week, hardes
 
 All kinds take effort and a note. All but runs and marches also take shoulder pain; runs and marches take calf pain instead, only while calf rehab is on.
 
-A timed block's items have the rehab session shape (`hold`, `reps`, `time`; docs/rehab.md), so the player runs them unchanged. Exercises come from the rehab atlas (`ATLAS.EX`) or from `BLOCKS.CAT`.
+A timed block's items have the rehab session shape (`hold`, `reps`, `time`; docs/rehab.md), so the player runs them unchanged. Exercises come from the rehab atlas (`ATLAS.EX`) or from `BLOCKS.CAT`. Three item fields came with the finger blocks (13 December 2026): a hold can repeat inside a set (`rep` 2–20 times, `repRest` 1–60 s between, like 7/3 repeaters); a hold or reps item with `side` runs each side on its own (reps: left, then right, counted; holds: left, then a 10 s switch, then right); a reps item can carry a dumbbell weight (`kg`, shown in the dose: "3 × 12–15 · 8 kg").
+
+Reps items are counted in the player at the exercise's tempo (Wolno, Średnio, Szybko; docs/rehab.md → Counting reps and tempo). The counted reps per set go into the block's journal entry (`reps`), show in Dziennik as "Pompka 12, 11, –, 9" ("–" = a set not counted) and stay when the entry is corrected in Wpis. An exercise with no counted set is left out. These counts are what later proposals for reps exercises will read (the pull-up path).
 
 ### Block exercises and their animations
 
 `BLOCKS.CAT` holds the block exercises (name, track, three cues). Each has an animation in the engine, `ATLAS.MOVES` in core.js (dose and load for the atlas card, camera, props, key poses); `CAT[id]` is that same object with the name, cues and track added, so the player, the atlas cards and "Ćwicz z zegarem" all use it. An exercise without an entry in `MOVES` falls back to `plain` (the player draws a simple stage with the track's icon). tests/test-blocks-logic.js checks that every block exercise has an animation and renders with a finite frame.
 
-- Moves: finger warm-up; hangboard hang (20 and 15 mm, feet on a chair, shoulders active); push-up; ring support hold; ring push-up; ring plank; knee tucks with feet in rings; plank; side plank (right forearm, left hand on the hip); hollow hold; dead bug; calf, hamstring, quad, hip-flexor and glute stretches; child's pose; on the door-frame bar: hang, knee raise, leg raise, overhand and underhand pull-up; squat, jumping jacks, lunge, mountain climbers, burpee, high knees (skip A); jogging, fast running and walking.
+- Moves: finger warm-up; hangboard hang (20 and 15 mm, feet on a chair, shoulders active; the open-hand hangs reuse it); one-arm hang (feet on the bathroom scale); finger curl and wrist extension with a dumbbell (seated, forearm on the thigh); push-up; ring support hold; ring push-up; ring plank; knee tucks with feet in rings; plank; side plank (right forearm, left hand on the hip); hollow hold; dead bug; calf, hamstring, quad, hip-flexor and glute stretches; child's pose; on the door-frame bar: hang, knee raise, leg raise, overhand and underhand pull-up; squat, jumping jacks, lunge, mountain climbers, burpee, high knees (skip A); jogging, fast running and walking.
 - Helpers for these: `DOOR` (frame and bar), `DB` (hang pose), `SQ`, `JJ`, `LUNGE`, `PLANK_IK` (plank with IK legs, so it blends into a crouch), `CROUCH`, `JUMP`, `KNEE_UP`.
 - New engine pieces: the `footrings` prop (rings around the ankles, straps up to an anchor), and the anchor points `lFt`, `rFt` (ankles) and `core` (mid-torso, for the glow).
-- Helpers next to the moves: `HG` (hangboard pose), `RS` (ring support), `fplank` (forearm plank), `BACK` (lying on the back, head towards −z).
+- Helpers next to the moves: `HG` (hangboard pose), `HG1` (one-arm hang), `WR` and `WR_CHAIR` (seated wrist work), `RS` (ring support), `fplank` (forearm plank), `BACK` (lying on the back, head towards −z).
+- Engine pieces for the wrist: an FK arm may give `w`, the hand's direction from the wrist (`wl` its length), so a wrist can bend while the forearm stays still; poses blend it. Anchor `lFa`: the middle of the left forearm (glow).
 - The Atlas shows them in seven categories after the rehab phases: Palce (`#ruchy-palce`), Siła (`#ruchy-sila`), Drążek (`#ruchy-drazek`), HIIT (`#ruchy-hiit`), Core (`#ruchy-core`), Rozciąganie (`#ruchy-rozc`), Bieganie (`#ruchy-bieg`); the old `#bloki-ruchy` link opens Palce. The lists are in tools/build.js (`CORE`, `HIIT`, `BAR`).
 - To tune a pose: `npm run sheet -- kolka-kolana,deska-bok` renders three frames (start, middle, hold) of any rehab or block exercise to shots/sheetN.svg.
 
@@ -155,6 +165,12 @@ A timed block's items have the rehab session shape (`hold`, `reps`, `time`; docs
 - Bieg spokojny 30–40 min (effort 3–4); Bieg z przebieżkami (30 min + 6 × 20 s); Długi spokojny bieg 50–60 min; Test 5 km.
 - Wspinanie, with a fixed reminder on the card: no left-arm lock-offs or long reaches, no pulling, shoulder pain above 3/10 means off the route.
 - Zwisy na palcach 20 mm: warm-up 3 min, then 6 × 10 s, 2 min rest, about 7/10, feet on a chair if needed. Both hands, straight arms, no pulling.
+- Finger blocks with progression (owner, 13 December 2026), both hands and straight arms like the hangs above, no added weight during rehab:
+  - Palce: powtórzenia 7/3: warm-up 3 min, then 3 sets of 6 hangs on 20 mm (7 s on, 3 s off), 3 min between sets, about 6/10 (13 min).
+  - Palce: zwisy długie: warm-up 3 min, then 4 × 20 s on 20 mm, 1 min rest, about 5/10 (9 min).
+  - Palce: otwarty chwyt: warm-up 3 min, then 6 × 10 s open hand on 20 mm, 2 min rest (15 min).
+  - Palce: hantle: warm-up 2 min, finger curls 3 × 12–15 at about 8 kg and wrist extensions 2 × 15 at about 2 kg, one hand at a time (15 min). The owner has no dumbbells yet: the block's note proposes an adjustable 2 × 20 kg set (two handles, plates from 0,5 to 5 kg; `HANTLE_NOTE`), and the weights can be changed in the editor.
+  - Palce: jednorącz (`afterRehab`): warm-up 3 min, then 5 × 7 s one arm on 20 mm, left then right, 2 min rest, feet on the bathroom scale to take weight off (14 min).
 - Pompki: push-ups 4 × 10–12, push-up plus 2 × 12.
 - Kółka: barki i core: ring support hold 3 × 15 s, ring push-ups 3 × 8, ring plank 3 × 30 s, knee tucks 3 × 10.
 - Core: plank, side plank, hollow hold, dead bug.
@@ -173,13 +189,16 @@ week:   null | { 0..6: [blockId, …] }, weekAt   // null = DEFAULT_WEEK
 days:   { 'YYYY-MM-DD': { items: [ { k, b, skip? } ], at } }   // a changed day replaces the pattern for that date
 blog:   { 'YYYY-MM-DD': { <k>: entry | { del: true, at } } }
 block = { id, name, kind, t, min, km?, note, gap?, items?, rounds?: 2..10, roundRest?: 0..300, hiit?: true, at }
-entry = { b, t, kind, name, done: true, at, dur?, km?, sec?, rpe?, pain? (shoulder), cp? (calf), grade?, routes?, rl?: [ { g: grade, s: 'os' | 'fl' | 'rp' | 'pr', p?: projectId } ], place?, kg?: -100..60, mm?: 20 | 15, note?, partial? }
-hold item in a block: … kg? (target load set by an accepted proposal)
+entry = { b, t, kind, name, done: true, at, dur?, km?, sec?, rpe?, pain? (shoulder), cp? (calf), grade?, routes?, rl?: [ { g: grade, s: 'os' | 'fl' | 'rp' | 'pr', p?: projectId } ], place?, kg?: -100..60, mm?: 20 | 15, reps?: [ { ex, n: [reps or null per set] } ], note?, partial? }
+hold item in a block: … kg? (target load set by an accepted proposal), rep?: 2..20, repRest?: 1..60 (hangs per set and the rest between them)
+reps item in a block: … kg?: 0.5..60 (dumbbell weight)
+hold or reps item: side? (text such as 'Lewa ręka, potem prawa': each side on its own, PLAN.sidesOf reads the order)
+tempo:  { <exId>: { v: 's' | 'm' | 'f', at } }   // counting tempo per exercise, shared by blocks and the rehab
 ```
 
 - Item keys `k`: `p<i>-<blockId>` for items from the pattern, `a<time>` for added ones. A moved item keeps its key (with a suffix if the target day already has it). An entry logged outside the plan gets an added item, so it shows on its day.
 - A deletion marker on a built-in id means "back to the start version"; on an own block it means deleted (it's also removed from the pattern).
-- Merge (store.js `mergeBlocks`): per block, per day and per entry the later `at` wins, markers included; the pattern follows the later `weekAt`. These keys merge in both branches of `merge()`, so a rehab history wipe (new epoch) keeps them, and so does "Zacznij od nowa" with "Wyczyść też historię".
+- Merge (store.js `mergeBlocks`): per block, per day, per entry and per exercise tempo the later `at` wins, markers included; the pattern follows the later `weekAt`. These keys merge in both branches of `merge()`, so a rehab history wipe (new epoch) keeps them, and so does "Zacznij od nowa" with "Wyczyść też historię".
 - The rehab plan's "easy climbing" notes are no longer shown on Dziś: climbing is a block now, and its card carries the shoulder reminder.
 
 ## Screens
@@ -188,6 +207,9 @@ hold item in a block: … kg? (target load set by an accepted proposal)
 - **Tydzień:** the planner, Monday to Sunday with ‹ › for other weeks; the week's runs, climbs, km and the full-week bonus. Each day: the rehab sessions, one row each with their own "⋯" menu (docs/rehab.md → Changes per day), the blocks with a "⋯" menu (start or log, move to another day of that week or a week later, skip or restore, remove), and "Dodaj": the rehab sessions the day can get first (group "Rehabilitacja"), then the blocks by track. Warnings (HIIT, strength or calf two days in a row) sit under the week summary.
 - **Wpis** (page, opened from Dziś, Tydzień or Dziennik; the tab it came from stays selected): the form for one block entry. "Dodaj trening spoza planu" in Dziennik opens it with a day and a block to choose.
 - **Więcej → Bloki treningowe:** "Mój tydzień" (remove and add blocks per weekday, back to the start week) and the library by track (edit, copy, delete own, back to the start version, new block).
-- **Blok** (editor page): name, track, how it's logged, description; minutes and target km for untimed blocks; for timed blocks the gap between exercises, rounds and the rest between them, and the exercises (type, sets, seconds or reps, rest, notes; reorder, remove, add from the catalogue).
+- **Blok** (editor page): name, track, how it's logged, description; minutes and target km for untimed blocks; for timed blocks the gap between exercises, rounds and the rest between them, and the exercises (type, sets, seconds or reps, rest, notes, and the counting tempo for reps; reorder, remove, add from the catalogue). Every block can be edited, built-ins included ("Przywróć" brings a built-in back). The tempo is saved for the exercise, so it also applies in other blocks and in the rehab.
+  - Holds also have "Razy w serii" (1 = a plain hold) and, from 2 times, "Przerwa w serii (s)" (shown without a re-render, so the keyboard stays). Holds and reps have "Każda strona osobno" (ticked keeps the block's own side text, otherwise "Lewa, potem prawa"). Reps have "Ciężar (kg)" (optional, 0,5–60, decimal comma; a wrong value says "Ciężar: od 0,5 do 60 kg albo puste pole." and nothing is saved).
+  - Saving keeps what the editor doesn't show: a hang's weight off or added weight (set by the log and the proposals), the player's labels, and for runs the zone, "after the test" and the segments (`runItems`; with one timed segment its time follows "Czas (min)", with several the page says they stay as they are).
+  - An exercise added from the catalogue gets the dose from the first starter block that has it (`itemFor`: sets, reps or seconds, rest, side, weight, hangs per set), otherwise 3 × 10 or 3 × 20 s like the one before.
 - **Dziennik:** block entries with their details and points, the full-week bonus, a link back into each entry.
 - **Postęp** ("Droga do 7c i 1:20"): the two level cards, training paces, this week's runs, climbs, km and the bonus, totals, challenges, records, the climbing and running paths, charts, badges, weight and the points table.
