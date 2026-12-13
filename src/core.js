@@ -324,13 +324,17 @@ function render(ex, time, uid, opts) {
       case 'pulley': { const q = pj(pr.at); back.push({ d: q[2], s: `<circle cx="${F(q[0])}" cy="${F(q[1])}" r="6" class="metal"/>` }); break; }
       case 'rings': {
         // Kółka gimnastyczne: pas z góry (poza kadrem) do kółka, kółko trzymane w dłoni.
+        // free: 'l' | 'r' = to kółko wisi puste (podciąganie jednorącz); link: { side, len, k: 'towel' | 'band' } = dłoń trzyma
+        // ręcznik albo gumę przewieszoną przez kółko, len cm niżej (podciąganie nierówne, z gumą).
         for (const side of [1, -1]) {
-          const H = side > 0 ? s.la.H : s.ra.H;
+          const sd = side > 0 ? 'l' : 'r', lk = pr.link && pr.link.side === sd ? pr.link : null;
           const anchor = [side * pr.x, pr.y + 320, pr.z || 0];
+          const H = pr.free === sd ? [side * pr.x, pr.y, pr.z || 0] : side > 0 ? s.la.H : s.ra.H;
           const u = norm(sub(anchor, H));
           let v = sub(s.fwd, mul(u, dot(s.fwd, u)));
           v = len(v) < 1e-3 ? perp(u) : norm(v);
-          const r = 6.5, C = add(H, mul(u, 3.5));
+          const r = 6.5, C = add(H, mul(u, lk ? lk.len + r : 3.5));
+          if (lk) segN(H, add(C, mul(u, -r)), lk.k === 'band' ? 3 : 6, lk.k === 'band' ? 'band' : 'towel', 5);
           const pts = [];
           for (let k = 0; k < 18; k++) { const a = k / 18 * Math.PI * 2; pts.push(add(C, add(mul(u, Math.cos(a) * r), mul(v, Math.sin(a) * r)))); }
           const qc = pj(C);
@@ -1284,6 +1288,87 @@ MOVES.push(
       { p: WR([0, -0.85, 0.53]), h: 0.3 },
       { p: WR([0, 0.55, 0.84]), m: 1.0, h: 0.4, glow: 1, badge: 'W GÓRĘ' },
       { p: WR([0, -0.85, 0.53]), m: 1.4, h: 0.1, mbadge: 'POWOLI' }
+    ]
+  }
+);
+
+// ---------- droga do podciągania jednorącz (po rehabilitacji, kółka) ----------
+// RG: zwis na kółkach; root = [x, y, z] (ciało idzie pod rękę, która ciągnie), lA/rA: dłoń na kółku (IK) albo ręka wolna (FK),
+// nogi luźno, lekko w przód (jak w HB: kostki 84 cm pod biodrami).
+const RY = 230;
+const RG = (root, sc, lA, rA) => P({
+  root, scap: { l: sc, r: sc }, head: [0, 1, 0.06], lA, rA,
+  lL: { ik: [root[0] + 9, root[1] - 84, 6], pole: [0.1, 0, 1] }, rL: { ik: [root[0] - 9, root[1] - 84, 6], pole: [-0.1, 0, 1] },
+  lF: [0.1, -0.5, 0.85], rF: [-0.1, -0.5, 0.85]
+});
+const ON = (x, y, pole) => ({ ik: [x, y == null ? RY : y, 0], pole: pole || (x > 0 ? [0.6, -0.6, 0.5] : [-0.6, -0.6, 0.5]) });
+const FREE_ARM = { a: [-0.15, -0.95, 0.25], b: [0.75, 0.55, 0.3] }; // prawa ręka luźno na klatce
+const RINGS = (o) => Object.assign({ t: 'rings', x: 28, y: RY, z: 0, vis: 26 }, o || {});
+const R_HANG = RG([0, 124, 0], [-3, -1], ON(28), ON(-28));
+MOVES.push(
+  {
+    id: 'podciag-podchwyt', dose: '2 × 5–8', load: 'Masa ciała · poziom 2',
+    cam: { az: 35, el: 8 }, props: [RINGS({ x: 22 }), { t: 'glow', at: 'lLat' }],
+    seq: [
+      { p: RG([0, 124, 0], [-3, -1], ON(22, RY, [0.25, -0.6, 0.8]), ON(-22, RY, [-0.25, -0.6, 0.8])), h: 0.4 },
+      { p: RG([0, 170, 0], [-2, -2], ON(22, RY, [0.25, -0.6, 0.8]), ON(-22, RY, [-0.25, -0.6, 0.8])), m: 1.1, h: 0.3, glow: 1 },
+      { p: RG([0, 124, 0], [-3, -1], ON(22, RY, [0.25, -0.6, 0.8]), ON(-22, RY, [-0.25, -0.6, 0.8])), m: 1.4, h: 0.3 }
+    ]
+  },
+  {
+    id: 'podciag-zawis-gora', dose: '3 × 5 s', load: 'Masa ciała · poziom 3',
+    cam: { az: 25, el: 8 }, props: [RINGS(), { t: 'glow', at: 'lLat' }],
+    seq: [{ p: R_HANG, h: 0.4 }, { p: RG([0, 170, 0], [-2, -2], ON(28), ON(-28)), m: 1.1, h: 2.6, glow: 1, eff: 1, badge: 'TRZYMAJ' }, { p: R_HANG, m: 1.6, h: 0.3 }]
+  },
+  {
+    id: 'podciag-zawis-90', dose: '3 × 5 s', load: 'Masa ciała · poziom 3',
+    cam: { az: 25, el: 8 }, props: [RINGS(), { t: 'glow', at: 'lLat' }],
+    seq: [{ p: R_HANG, h: 0.4 }, { p: RG([0, 141, 0], [-2, -1], ON(28), ON(-28)), m: 0.9, h: 2.6, glow: 1, eff: 1, badge: 'ŁOKCIE 90°' }, { p: R_HANG, m: 1.3, h: 0.3 }]
+  },
+  {
+    id: 'podciag-lucznik', dose: '4 × 3–5 na rękę', load: 'Masa ciała · poziom 4',
+    cam: { az: 62, el: 8 }, props: [RINGS({ x: 55 }), { t: 'glow', at: 'lLat' }],
+    seq: [
+      { p: RG([0, 136, 0], [-3, -1], ON(55, RY, [0.5, -0.8, 0.3]), ON(-55, RY, [-0.5, -0.8, 0.3])), h: 0.4 },
+      { p: RG([22, 166, 0], [-2, -2], ON(55, RY, [0.5, -0.8, 0.3]), ON(-55, RY, [-0.3, -0.9, 0.3])), m: 1.2, h: 0.35, glow: 1, badge: 'CIĄGNIE LEWA' },
+      { p: RG([0, 136, 0], [-3, -1], ON(55, RY, [0.5, -0.8, 0.3]), ON(-55, RY, [-0.5, -0.8, 0.3])), m: 1.5, h: 0.3 }
+    ]
+  },
+  {
+    id: 'podciag-nierowne', dose: '4 × 3–5 na rękę', load: 'Masa ciała · poziom 5',
+    cam: { az: 55, el: 8 }, props: [RINGS({ x: 26, link: { side: 'r', len: 27, k: 'towel' } }), { t: 'glow', at: 'lLat' }],
+    seq: [
+      { p: RG([4, 124, 0], [-3, -1], ON(26), ON(-26, 200, [-0.6, -0.5, 0.4])), h: 0.4 },
+      { p: RG([7, 168, 0], [-2, -2], ON(26), ON(-26, 200, [-0.4, 0.2, -0.9])), m: 1.2, h: 0.35, glow: 1 },
+      { p: RG([4, 124, 0], [-3, -1], ON(26), ON(-26, 200, [-0.6, -0.5, 0.4])), m: 1.5, h: 0.3 }
+    ]
+  },
+  {
+    id: 'podciag-1r-guma', dose: '4 × 2–3 na rękę', load: 'Guma w wolnej ręce · poziom 6',
+    cam: { az: 50, el: 8 }, props: [RINGS({ x: 24, link: { side: 'r', len: 44, k: 'band' } }), { t: 'glow', at: 'lLat' }],
+    seq: [
+      { p: RG([8, 124, 0], [-3, -1], ON(22), ON(-24, 183, [-0.7, -0.4, 0.4])), h: 0.4 },
+      { p: RG([8, 170, 0], [-2, -2], ON(22), ON(-24, 183, [-0.4, 0.2, -0.9])), m: 1.3, h: 0.3, glow: 1 },
+      { p: RG([8, 124, 0], [-3, -1], ON(22), ON(-24, 183, [-0.7, -0.4, 0.4])), m: 1.6, h: 0.3 }
+    ]
+  },
+  {
+    id: 'negatyw-1r', dose: '3 × 1 na rękę', load: 'Opuszczanie 5 s · poziom 6',
+    cam: { az: 40, el: 8 }, props: [RINGS({ x: 22, free: 'r' }), { t: 'glow', at: 'lLat' }],
+    seq: [
+      { p: RG([9, 170, 0], [-2, -2], ON(22), FREE_ARM), h: 0.6 },
+      { p: RG([9, 124, 0], [-3, -1], ON(22), FREE_ARM), m: 5.0, h: 0.5, glow: 1, mbadge: 'OPUSZCZAJ 5 s' },
+      { p: RG([9, 170, 0], [-2, -2], ON(22), FREE_ARM), m: 0.7, h: 0.1, cut: true }
+    ],
+    rep: 1
+  },
+  {
+    id: 'podciag-1r', dose: '5 × 1–3 na rękę', load: 'Masa ciała · poziom 7',
+    cam: { az: 40, el: 8 }, props: [RINGS({ x: 22, free: 'r' }), { t: 'glow', at: 'lLat' }],
+    seq: [
+      { p: RG([9, 124, 0], [-3, -1], ON(22), FREE_ARM), h: 0.4 },
+      { p: RG([9, 170, 0], [-2, -2], ON(22), FREE_ARM), m: 1.3, h: 0.3, glow: 1 },
+      { p: RG([9, 124, 0], [-3, -1], ON(22), FREE_ARM), m: 1.6, h: 0.3 }
     ]
   }
 );

@@ -72,6 +72,15 @@ const CAT_LIST = [
   ['dr-nogi', 'Unoszenie prostych nóg w zwisie', 'sila', ['Łopatki w dół, ręce proste', 'Proste nogi do poziomu albo wyżej', 'W dół powoli, bez bujania']],
   ['dr-podciaganie', 'Podciąganie nachwytem', 'sila', ['Chwyt nachwytem, trochę szerzej niż barki', 'Najpierw łopatki w dół, potem broda nad drążek', 'Powoli w dół do prostych rąk']],
   ['dr-podchwyt', 'Podciąganie podchwytem', 'sila', ['Chwyt podchwytem, na szerokość barków', 'Łokcie blisko tułowia, broda nad drążek', 'Powoli w dół do prostych rąk']],
+  // droga do podciągania jednorącz: kółka, po rehabilitacji (pełne podciąganie, negatywy i łopatkowe są w atlasie rehabilitacji)
+  ['podciag-podchwyt', 'Podciąganie podchwytem na kółkach', 'sila', ['Dłonie do siebie, kółka na szerokość barków', 'Najpierw łopatki w dół, potem broda nad kółka', 'W dół powoli, do prostych rąk']],
+  ['podciag-zawis-gora', 'Zawis z brodą nad kółkami', 'sila', ['Na górę ze skrzynki albo podciągnij się', 'Broda nad kółkami, łokcie przy tułowiu, łopatki w dół', 'Zejdź powoli, bez opadania']],
+  ['podciag-zawis-90', 'Zawis z łokciami pod kątem prostym', 'sila', ['Podciągnij się do połowy: łokcie 90°', 'Barki w dół, z dala od uszu', 'Trzymaj bez bujania, potem powoli w dół']],
+  ['podciag-lucznik', 'Podciąganie łucznicze', 'sila', ['Kółka szeroko, ręce proste', 'Ciągnie lewa, prawa prostuje się w bok; potem odwrotnie', 'Broda nad kółko ręki, która ciągnie; w dół powoli']],
+  ['podciag-nierowne', 'Podciąganie nierówne: kółko i ręcznik', 'sila', ['Jedna ręka na kółku, druga na ręczniku przewieszonym przez drugie kółko', 'Im niżej chwyt na ręczniku, tym trudniej', 'Ciągnie ręka na kółku; potem zamień ręce']],
+  ['podciag-1r-guma', 'Podciąganie jednorącz z gumą', 'sila', ['Jedna ręka na kółku, druga trzyma gumę zaczepioną o drugie kółko', 'Guma pomaga tylko tyle, ile trzeba', 'Łopatka w dół, tułów się nie skręca']],
+  ['negatyw-1r', 'Negatyw jednorącz', 'sila', ['Na górę obiema rękami albo ze skrzynki', 'Puść jedno kółko i opuszczaj się 5 s do prostej ręki', 'Ból barku albo pod pachą: przerwij']],
+  ['podciag-1r', 'Podciąganie jednorącz', 'sila', ['Ręka na kółku, łopatka w dół, druga ręka luźno przy klatce', 'Broda nad kółko bez skręcania tułowia', 'W dół powoli, do prostej ręki']],
   // HIIT i trening więzienny (bez sprzętu)
   ['przysiad', 'Przysiad', 'sila', ['Stopy na szerokość bioder, pięty na ziemi', 'Biodra w tył i w dół, kolana nad palcami', 'Plecy proste, w górę do wyprostu']],
   ['pajacyk', 'Pajacyki', 'sila', ['Skok: nogi w bok, ręce nad głowę', 'Skok: nogi razem, ręce w dół', 'Lekko, na palcach']],
@@ -165,6 +174,24 @@ const BUILTIN = [
   { id: 'drazek-sila', name: 'Drążek: podciąganie', kind: 'timed', t: 'sila', min: 25, gap: 60, afterRehab: true, note: 'Po rehabilitacji: nachwyt i podchwyt, daleko od upadku mięśniowego. Łopatki w dół przed każdym powtórzeniem.',
     items: [T('rozgrzewka', 120, 'Luźno, w zakresie bez bólu'), H('dr-zwis', 2, 15, 45, 'Łopatki w dół'), R('dr-podciaganie', 4, '3–5', 150, 'Daleko od upadku mięśniowego'),
       R('dr-podchwyt', 3, '3–5', 150, 'Łokcie blisko tułowia'), R('dr-nogi', 3, '5', 90, 'Bez bujania')] },
+  // Droga do podciągania jednorącz (owner, 13.12.2026): 7 poziomów na kółkach, wszystkie po rehabilitacji (path = poziom, PULL niżej).
+  { id: 'podciag-p1', name: 'Podciąganie 1: podstawa', kind: 'timed', t: 'sila', min: 30, gap: 60, afterRehab: true, path: 1, note: 'Poziom 1 z 7. Daleko od upadku mięśniowego, łopatki w dół przed każdym powtórzeniem.',
+    items: [T('rozgrzewka', 120, 'Luźno, w zakresie bez bólu'), R('lopatkowe-pelne', 2, '8', 60, 'Ręce proste, ruch tylko łopatkami'), R('podciaganie', 5, '3–5', 150, 'Daleko od upadku mięśniowego'),
+      R('negatywy', 2, '3', 120, 'Opuszczanie 3–5 s')] },
+  { id: 'podciag-p2', name: 'Podciąganie 2: objętość', kind: 'timed', t: 'sila', min: 30, gap: 60, afterRehab: true, path: 2, note: 'Poziom 2 z 7. Więcej powtórzeń, nadal daleko od upadku mięśniowego.',
+    items: [T('rozgrzewka', 120, 'Luźno, w zakresie bez bólu'), R('podciaganie', 5, '5–8', 150, 'Łopatki w dół przed każdym powtórzeniem'), R('podciag-podchwyt', 2, '5–8', 120, 'Łokcie blisko tułowia')] },
+  { id: 'podciag-p3', name: 'Podciąganie 3: siła', kind: 'timed', t: 'sila', min: 35, gap: 60, afterRehab: true, path: 3, note: 'Poziom 3 z 7. Dużo powtórzeń i zawisy: góra i łokcie 90°.',
+    items: [T('rozgrzewka', 120, 'Luźno, w zakresie bez bólu'), R('podciaganie', 4, '8–12', 180, 'Ostatnie powtórzenie ma być jeszcze czyste'), H('podciag-zawis-gora', 3, 5, 90, 'Broda nad kółkami'),
+      H('podciag-zawis-90', 3, 5, 90, 'Łokcie 90°')] },
+  { id: 'podciag-p4', name: 'Podciąganie 4: łucznik', kind: 'timed', t: 'sila', min: 30, gap: 60, afterRehab: true, path: 4, note: 'Poziom 4 z 7. Jedna ręka ciągnie, druga prosta w bok. Ból barku od 3/10: przerwij.',
+    items: [T('rozgrzewka', 120, 'Luźno, w zakresie bez bólu'), Object.assign(R('podciag-lucznik', 4, '3–5', 180, 'Prosta ręka tylko pomaga'), { side: ONE_HAND })] },
+  { id: 'podciag-p5', name: 'Podciąganie 5: nierówne', kind: 'timed', t: 'sila', min: 30, gap: 60, afterRehab: true, path: 5, note: 'Poziom 5 z 7. Jedna ręka na kółku, druga na ręczniku. Ból barku od 3/10: przerwij.',
+    items: [T('rozgrzewka', 120, 'Luźno, w zakresie bez bólu'), Object.assign(R('podciag-nierowne', 4, '3–5', 180, 'Ręcznik coraz niżej'), { side: ONE_HAND })] },
+  { id: 'podciag-p6', name: 'Podciąganie 6: jednorącz z pomocą', kind: 'timed', t: 'sila', min: 35, gap: 60, afterRehab: true, path: 6, note: 'Poziom 6 z 7. Jedna ręka, guma pomaga; negatywy jednorącz. Ból barku od 3/10: przerwij.',
+    items: [T('rozgrzewka', 120, 'Luźno, w zakresie bez bólu'), Object.assign(R('podciag-1r-guma', 4, '2–3', 180, 'Guma coraz lżejsza'), { side: ONE_HAND }),
+      Object.assign(R('negatyw-1r', 3, '1', 150, 'Opuszczanie 5 s'), { side: ONE_HAND })] },
+  { id: 'podciag-p7', name: 'Podciąganie 7: jednorącz', kind: 'timed', t: 'sila', min: 35, gap: 60, afterRehab: true, path: 7, note: 'Poziom 7 z 7: podciąganie jednorącz. Ból barku od 3/10: przerwij.',
+    items: [T('rozgrzewka', 120, 'Luźno, w zakresie bez bólu'), Object.assign(R('podciag-1r', 5, '1–3', 180, 'Bez skręcania tułowia'), { side: ONE_HAND })] },
   { id: 'rozc-bieg', name: 'Rozciąganie po biegu', kind: 'timed', t: 'rozc', min: 10, gap: 10, note: 'Zaraz po biegu, spokojnie, do lekkiego ciągnięcia.',
     items: [H('r-lydki', 2, 45, 10, 'Lewa, potem prawa'), H('r-tyl-uda', 2, 45, 10, 'Lewa, potem prawa'), H('r-przod-uda', 2, 45, 10, 'Lewa, potem prawa'), H('r-biodra', 2, 45, 10, 'Lewa, potem prawa')] },
   { id: 'rozc-pelne', name: 'Rozciąganie pełne', kind: 'timed', t: 'rozc', min: 20, gap: 10, note: 'Całe ciało, z rozciąganiem pod pachą z rehabilitacji.',
@@ -729,14 +756,95 @@ function weightStep(b, xs) {
   }
   return null;
 }
+// ---------- droga do podciągania jednorącz (owner, 13.12.2026) ----------
+// pull = { lv: 1..7, up: { '2': 'YYYY-MM-DD', … } (pierwsze wejście na poziom: +25 pkt), at }. Działa dopiero po rehabilitacji.
+// Poziom wyżej: propozycja, gdy dwa ostatnie treningi bieżącego poziomu (od zmiany poziomu albo bloku) miały górną granicę
+// zakresu w każdej serii głównego ćwiczenia (policzone w odtwarzaczu), wysiłek do 7 i ból barku do 2; tylko w tygodniu
+// budowania i gdy zwiększenia nie są wstrzymane. Poziomy 4–7 (jedna ręka): przyjęcie wymaga drugiego potwierdzenia, a ból barku
+// od 3 w ostatnim treningu wstrzymuje drogę. Ból barku od 4 w ostatnim treningu: propozycja poziomu niżej (zawsze).
+const PULL = [
+  { lv: 1, id: 'podciag-p1', name: 'Podstawa', main: 'podciaganie' },
+  { lv: 2, id: 'podciag-p2', name: 'Objętość', main: 'podciaganie' },
+  { lv: 3, id: 'podciag-p3', name: 'Siła', main: 'podciaganie' },
+  { lv: 4, id: 'podciag-p4', name: 'Łucznik', main: 'podciag-lucznik' },
+  { lv: 5, id: 'podciag-p5', name: 'Nierówne', main: 'podciag-nierowne' },
+  { lv: 6, id: 'podciag-p6', name: 'Jednorącz z pomocą', main: 'podciag-1r-guma' },
+  { lv: 7, id: 'podciag-p7', name: 'Jednorącz', main: 'podciag-1r' }
+];
+const PULL_BY = {};
+PULL.forEach(p => { PULL_BY[p.id] = p; });
+const PULL_PTS = 25, PULL_CONFIRM = 4, PULL_STOP = 3, PULL_DOWN = 4;
+const pullLv = st => { const v = st.pull && st.pull.lv; return v >= 1 && v <= PULL.length ? Math.round(v) : 1; };
+const pullOf = id => (own(PULL_BY, id) ? PULL_BY[id] : null);
+// Główne ćwiczenie poziomu w bloku (także po edycji) i jego górna granica: cel „5 × 5”.
+function pullMain(st, L) {
+  const b = getBlock(st, L.id), i = b ? (b.items || []).findIndex(x => x.ex === L.main && x.kind === 'reps' && PL.countable(x)) : -1;
+  return i < 0 ? null : { b, i, x: b.items[i], top: PL.repTop(b.items[i].reps) };
+}
+const pullGoal = m => m.x.sets + ' × ' + m.top + (m.x.side ? ' na rękę' : '');
+function pullFull(m, e) {
+  const r = (e.reps || []).find(q => q.ex === m.x.ex);
+  return !!r && r.n.length >= m.x.sets && r.n.slice(0, m.x.sets).every(v => v != null && v >= m.top);
+}
+// Ostatnie treningi bieżącego poziomu od zmiany poziomu (albo jego bloku).
+function pullRecent(st, n) {
+  const L = PULL[pullLv(st) - 1], b = getBlock(st, L.id);
+  return lastOf(st, L.id, n, Math.max((st.pull && st.pull.at) || 0, isEdited(st, L.id) && b ? b.at || 0 : 0));
+}
+// Wstrzymanie na poziomach 4–7: ból barku od 3 w ostatnim treningu tego poziomu.
+function pullPause(st) {
+  if (!st.rehabDone || pullLv(st) < PULL_CONFIRM) return null;
+  const last = pullRecent(st, 1)[0];
+  return last && last.e.pain >= PULL_STOP ? { d: last.d, pain: last.e.pain } : null;
+}
+function pullProps(st, upOk) {
+  if (!st.rehabDone) return [];
+  const lv = pullLv(st), L = PULL[lv - 1], at = (st.pull && st.pull.at) || 0, got = (st.pull && st.pull.up) || {};
+  const xs = pullRecent(st, 2), last = xs[xs.length - 1];
+  if (last && last.e.pain >= PULL_DOWN && lv > 1) {
+    const D = PULL[lv - 2];
+    return [{ id: 'pull:down:' + lv + ':' + last.d, block: D.id, title: 'Podciąganie: poziom ' + D.lv + ', ' + D.name.toLowerCase(), pull: { lv: D.lv },
+      text: 'Ból barku ' + last.e.pain + '/10 w ostatnim treningu poziomu ' + lv + '. Wróć poziom niżej, a wyżej znów wtedy, gdy będzie lekko i bez bólu.' }];
+  }
+  if (!upOk || lv >= PULL.length || pullPause(st)) return [];
+  const m = pullMain(st, L);
+  if (!m || xs.length < 2 || !xs.every(x => x.e.rpe != null && x.e.rpe <= 7 && (x.e.pain == null || x.e.pain <= 2) && pullFull(m, x.e))) return [];
+  const N = PULL[lv], fresh = !own(got, String(N.lv));
+  return [{ id: 'pull:up:' + N.lv + ':' + at, block: N.id, title: 'Podciąganie: poziom ' + N.lv + ', ' + N.name.toLowerCase(), pull: { lv: N.lv }, confirm: N.lv >= PULL_CONFIRM,
+    text: 'W dwóch ostatnich treningach ' + pullGoal(m) + ', lekko i bez bólu barku.' + (N.lv === PULL_CONFIRM ? ' Od teraz ciągnie głównie jedna ręka.' : '') + (fresh ? ' +' + PULL_PTS + ' pkt za nowy poziom.' : '') }];
+}
+// Zmiana poziomu: w Moim tygodniu blok poprzedniego poziomu zamienia się na nowy; dzień, w którym stary poziom jest już zrobiony,
+// zostaje, jak był. Pierwsze wejście na poziom zapisuje datę (punkty).
+function setPull(st, lv, today, now) {
+  const from = PULL[pullLv(st) - 1].id, to = PULL[lv - 1].id, up = Object.assign({}, (st.pull && st.pull.up) || {});
+  if (lv > 1 && !own(up, String(lv))) up[lv] = today;
+  if (from !== to) {
+    const items = dayItems(st, today);
+    if (!own(st.days, today) && items.some(x => x.b === from && entryOf(st, today, x.k))) setDay(st, today, items, now);
+    const w = pattern(st);
+    Object.keys(w).forEach(dw => { if ((w[dw] || []).indexOf(from) >= 0) setPattern(st, +dw, w[dw].map(id => (id === from ? to : id)), now); });
+  }
+  st.pull = { lv, up, at: now || Date.now() };
+}
+// Punkty za nowe poziomy (w dniu wejścia) i dzień pierwszego podciągnięcia jednorącz (policzone w odtwarzaczu, obie ręce).
+function pullUps(st) {
+  const up = (st.pull && st.pull.up) || {};
+  return Object.keys(up).filter(k => /^[2-7]$/.test(k)).sort().map(k => ({ lv: +k, d: up[k], name: PULL[+k - 1].name, pts: PULL_PTS }));
+}
+function firstOneArm(st) {
+  const x = entries(st).find(y => (y.e.reps || []).some(r => r.ex === 'podciag-1r' && r.n.some(v => v >= 1)));
+  return x ? x.d : null;
+}
 function proposals(st, today) {
   const decided = id => { const p = own(st.props, id) ? st.props[id] : null; return p && !p.del && (p.s === 'ok' || PL.diff(p.d, today) < 7); };
   // łydka: poziom wyżej albo niżej, także w tygodniu odciążenia; dopóki trwa jej rehabilitacja, biegi nie rosną i nie ma testu 5 km
   const calf = !!calfMode(st, today);
   const out = calf ? G.CALF.proposals(st, today).filter(p => !decided(p.id)) : [];
-  if (isRecovery(st, today)) return out;
   const add = p => { if (!decided(p.id)) out.push(p); };
-  const alarm = shoulderAlarm(st, today);
+  const alarm = shoulderAlarm(st, today), recovery = isRecovery(st, today);
+  // podciąganie: poziom niżej zawsze, wyżej tylko w tygodniu budowania i bez wstrzymanych zwiększeń
+  pullProps(st, !recovery && !alarm).forEach(add);
+  if (recovery) return out;
   allBlocks(st).forEach(b => {
     if (alarm) return;
     const since = isEdited(st, b.id) || !isBuiltin(b.id) ? (b.at || 0) : 0;
@@ -746,7 +854,8 @@ function proposals(st, today) {
       if (p) add(p);
       if (w) add(w);
     } else if (b.kind === 'timed' && b.t === 'sila') {
-      if (isHiit(st, b.id) || !easy(lastOf(st, b.id, 2, since), 6, 2)) return;
+      // droga do podciągania ma własne kroki (poziomy), bez „+1 powtórzenie”
+      if (isHiit(st, b.id) || own(PULL_BY, b.id) || !easy(lastOf(st, b.id, 2, since), 6, 2)) return;
       const items = (b.items || []).map(x => (x.kind === 'reps' ? Object.assign({}, x, { reps: bumpReps(x.reps) }) : x.kind === 'hold' ? Object.assign({}, x, { hold: Math.min(60, x.hold + 5) }) : x));
       const sig = (b.items || []).map(x => x.reps || x.hold || '').join('/');
       add({ id: 'sila:' + b.id + ':' + sig, block: b.id, title: b.name, text: '+1 powtórzenie w każdej serii i +5 s w trzymaniu. Dwa ostatnie treningi były lekkie i bez bólu.', edit: { items } });
@@ -798,6 +907,7 @@ function proposals(st, today) {
 // Przyjęcie propozycji: zmienia blok (jak w edytorze) albo plan dnia i zapisuje decyzję w props.
 function applyProposal(st, p, today, now) {
   if (p.calf) G.CALF.apply(st, p.calf, today, now);
+  if (p.pull) setPull(st, p.pull.lv, today, now);
   if (p.edit) {
     const b = clone(getBlock(st, p.block));
     if (p.edit.items) b.items = clone(p.edit.items);
@@ -948,7 +1058,8 @@ const API = {
   logBlock, delLog, entries, entryPoints, weekStart, weekStats, fmtDur, fmtKm, pace, parseTime, parseKm,
   challenges, records, recText, REC_DEFS, REC_PTS, CH_POOL, weekIndex, climbForm, runForm, HM, ZONES, paces, paceText, fmtPace,
   phaseOf, isRecovery, shoulderAlarm, proposals, applyProposal, decide, runWeeks, climbStats,
-  PROJECT_PTS, getProject, saveProject, deleteProject, projectList, projectSends
+  PROJECT_PTS, getProject, saveProject, deleteProject, projectList, projectSends,
+  PULL, PULL_PTS, PULL_CONFIRM, PULL_STOP, PULL_DOWN, pullLv, pullOf, pullMain, pullGoal, pullPause, pullRecent, setPull, pullUps, firstOneArm
 };
 G.BLOCKS = API;
 if (typeof module !== 'undefined' && module.exports) module.exports = API;

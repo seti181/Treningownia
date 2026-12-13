@@ -113,7 +113,7 @@ function todayHTML(st, today, sync, now, prog, ui) {
   }
 
   h += weightQuickHTML(st, today, ui || {}, 'wq', true);
-  if (API.todayBlocksHTML) h += API.todayBlocksHTML(st, today, prog);
+  if (API.todayBlocksHTML) h += API.todayBlocksHTML(st, today, prog, ui);
 
   // sesje rehabilitacji: z planu fazy albo ze zmian dnia (przenieś, pomiń); po końcu rehabilitacji bez lekkich dni
   const calf = dp.sessions.find(s => s.id === 'lydka'), bark = dp.sessions.filter(s => s !== calf);
@@ -604,6 +604,7 @@ function journalHTML(st, today, prog, ui) {
   const am = (st.calf && st.calf.am) || {};
   Object.keys(am).forEach(d => { add(d).c = am[d]; });
   Object.keys(st.props || {}).forEach(id => { if (st.props[id].s === 'ok') add(st.props[id].d); });
+  (prog.pullUps || []).forEach(u => add(u.d));
   const list = Object.keys(days).filter(d => d <= today).sort().reverse();
   h += '<h2 class="sub-h">Wpisy</h2>';
   if (!list.length) return h + '<p class="empty">Tu pojawi się każdy trening, poranna ocena barku i pomiar wagi, dzień po dniu.</p>';
@@ -629,6 +630,7 @@ function journalHTML(st, today, prog, ui) {
     (prog.chDone || []).filter(c => c.d === d).forEach(c => { li += `<li class="jr-win"><span class="h-s">Wyzwanie: ${esc(c.name)}</span><span class="h-pts">+${c.pts}</span></li>`; });
     (prog.projectSends || []).filter(s => s.d === d).forEach(s => { li += `<li class="jr-win"><span class="h-s">Projekt: ${esc(s.name)}</span><span class="h-x">${esc(s.grade + ' · ' + BLK().styleName(s.s) + ' · ' + s.tries + '. próba')}</span><span class="h-pts">+${s.pts}</span></li>`; });
     (prog.recordEvents || []).filter(r => r.d === d).forEach(r => { li += `<li class="jr-win"><span class="h-s">Rekord: ${esc(r.name)}</span><span class="h-x">${esc(r.text)}</span><span class="h-pts">+${r.pts}</span></li>`; });
+    (prog.pullUps || []).filter(u => u.d === d).forEach(u => { li += `<li class="jr-win"><span class="h-s">Podciąganie: nowy poziom ${u.lv}</span><span class="h-x">${esc(u.name)}</span><span class="h-pts">+${u.pts}</span></li>`; });
     if (x.w != null) li += `<li><span class="h-s">Waga</span><span class="h-w">${kg1(x.w)} kg</span></li>`;
     return li + '</ul></li>';
   }).join('') + '</ol>';

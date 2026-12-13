@@ -148,7 +148,8 @@ const ui = {
   rsWhen: 'today', rsDate: '', rsWipe: false, confirm: false, stPhase: 0, stDay: 0, stRung: 0, sound: 'voice', hasVoice: false,
   wToday: '', wEdit: false, wErr: '', wRange: 30, wAll: false, wDel: '', wDate: '', wKg: '', wGoal: null,
   jAll: false, lEmail: '', lErr: '', lBusy: false, bk: null, bkErr: '',
-  wkOff: 0, wkOpen: '', wkMove: '', wkAdd: '', lg: null, patAdd: -1, blDel: '', blNew: false, ed: null, edAdd: false, edErr: '', calfLv: 0, calfAsk: false
+  wkOff: 0, wkOpen: '', wkMove: '', wkAdd: '', lg: null, patAdd: -1, blDel: '', blNew: false, ed: null, edAdd: false, edErr: '', calfLv: 0, calfAsk: false,
+  prConfirm: ''
 };
 function renderPanel(name) {
   const box = panels[name];
@@ -551,15 +552,18 @@ function blockAction(act, b, t) {
       return true;
     case 'rehab-undo': state.rehabDone = null; state.rehabDoneAt = now(); commit(); toast('Rehabilitacja trwa dalej'); return true;
     case 'pat-reset': state.week = null; state.weekAt = now(); commit(); toast('Tydzień startowy przywrócony'); return true;
-    // propozycje zwiększeń
-    case 'pr-ok': case 'pr-no': {
+    // propozycje zwiększeń; poziomy podciągania 4–7 (jedna ręka) najpierw pytają jeszcze raz
+    case 'pr-ok': case 'pr-yes': case 'pr-no': {
       const p = BL.proposals(state, t).find(x => x.id === b.dataset.v);
-      if (!p) return true;
-      if (act === 'pr-ok') BL.applyProposal(state, p, t, now()); else BL.decide(state, p, 'no', t, now());
-      commit();
-      toast(act === 'pr-ok' ? 'Przyjęte: ' + p.title : 'Wróci za tydzień');
+      ui.prConfirm = '';
+      if (!p) { renderPanel(tab); return true; }
+      if (act === 'pr-ok' && p.confirm) { ui.prConfirm = p.id; renderPanel(tab); focusIn('[data-act="pr-yes"]'); return true; }
+      if (act === 'pr-no') { BL.decide(state, p, 'no', t, now()); commit(); toast('Wróci za tydzień'); return true; }
+      // punkty za nowy poziom podciągania i odznaki pokazuje komunikat
+      withGain(() => BL.applyProposal(state, p, t, now()), 'Przyjęte: ' + p.title);
       return true;
     }
+    case 'pr-back': ui.prConfirm = ''; renderPanel(tab); focusIn('[data-act="pr-ok"][data-v="' + cssEsc(b.dataset.v) + '"]'); return true;
     // biblioteka
     case 'bl-edit': { const bl = BL.getBlock(state, b.dataset.v); if (bl) openEditor(JSON.parse(JSON.stringify(bl))); return true; }
     case 'bl-copy': { const id = BL.copyBlock(state, b.dataset.v, now()); commit(); toast('Skopiowane: ' + BL.getBlock(state, id).name); focusIn('[data-act="bl-edit"][data-v="' + id + '"]'); return true; }

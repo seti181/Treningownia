@@ -247,16 +247,44 @@ function calfLine(st, from, to) {
   if (!m) return '';
   return `<p class="phase-line"><b>Łydka</b> · ${m === 'run' ? 'marszobieg zamiast biegów' : 'marsze zamiast biegów, bez HIIT i testu 5 km'} <button type="button" class="linkish" data-act="tab" data-v="lydka">Szczegóły</button></p>`;
 }
-// Propozycje zwiększeń: nic nie zmienia się samo.
-function proposalsHTML(st, today) {
+// Propozycje zwiększeń: nic nie zmienia się samo. Poziomy podciągania 4–7 (jedna ręka) wymagają drugiego potwierdzenia.
+function proposalsHTML(st, today, ui) {
   const ps = BL.proposals(st, today);
   const alarm = BL.shoulderAlarm(st, today) && !BL.isRecovery(st, today);
   if (!ps.length && !alarm) return '';
   let h = `<section class="card props" aria-label="Propozycje"><h2 class="ch-t">Propozycje</h2>`;
   if (alarm) h += `<p class="props-note">Zwiększenia wstrzymane: ból barku od 4/10 albo czerwony poranek w ostatnich 7 dniach.</p>`;
   h += '<ul class="props-list">' + ps.map(p => `<li><p class="props-t"><b>${esc(p.title)}</b></p><p class="props-x">${esc(p.text)}</p>` +
-    `<div class="choices"><button type="button" class="chip-btn sm primary" data-act="pr-ok" data-v="${esc(p.id)}">Przyjmij</button><button type="button" class="chip-btn sm" data-act="pr-no" data-v="${esc(p.id)}">Nie teraz</button></div></li>`).join('') + '</ul></section>';
+    (ui && ui.prConfirm === p.id && p.confirm
+      ? `<div class="confirm" role="group" aria-label="Potwierdź: ${esc(p.title)}"><p><b>Na pewno?</b> Na jednej ręce bark i łokieć pracują dużo mocniej. Ból barku od ${BL.PULL_STOP}/10 w trakcie: przerwij, a droga poczeka.</p>` +
+        `<div class="choices"><button type="button" class="chip-btn sm primary" data-act="pr-yes" data-v="${esc(p.id)}">Tak, poziom ${p.pull.lv}</button><button type="button" class="chip-btn sm" data-act="pr-back" data-v="${esc(p.id)}">Jeszcze nie</button></div></div>`
+      : `<div class="choices"><button type="button" class="chip-btn sm primary" data-act="pr-ok" data-v="${esc(p.id)}">Przyjmij</button><button type="button" class="chip-btn sm" data-act="pr-no" data-v="${esc(p.id)}">Nie teraz</button></div>`) + '</li>').join('') + '</ul></section>';
   return h;
+}
+// Droga do podciągania na karcie bloku (Dziś): poziom, cel następnego kroku, wstrzymanie na poziomach 4–7.
+function pullInfo(st, b) {
+  const L = BL.pullOf(b.id);
+  if (!L || !st.rehabDone) return '';
+  const lv = BL.pullLv(st), n = BL.PULL.length;
+  if (L.lv !== lv) return `<p class="blk-pace">Poziom ${L.lv} z ${n} · Twój poziom: ${lv}</p>`;
+  const m = BL.pullMain(st, L), stop = BL.pullPause(st);
+  let h = `<p class="blk-pace">Poziom ${lv} z ${n}${lv < n && m ? ' · dalej po dwóch treningach ' + esc(BL.pullGoal(m)) : lv === n ? ' · cel drogi' : ''}</p>`;
+  if (stop) h += `<p class="blk-warn">Ból barku ${stop.pain}/10 w ostatnim treningu: droga wstrzymana. Trenuj lżej, a gdy boli w trakcie, przerwij.</p>`;
+  return h;
+}
+// Droga do podciągania jednorącz w bibliotece: 7 poziomów; zamknięta, dopóki trwa rehabilitacja barku.
+function pullPathHTML(st) {
+  const n = BL.PULL.length, on = !!st.rehabDone, lv = on ? BL.pullLv(st) : 0;
+  let h = `<section class="card pull-path${on ? '' : ' is-locked'}" id="droga" aria-labelledby="droga-h" style="--c:var(${TR.sila.c})"><h2 class="ch-t" id="droga-h">Droga do podciągania jednorącz</h2>`;
+  if (!on) h += `<p class="lib-sum">Po rehabilitacji barku: ${n} poziomów na kółkach, od podstawy do podciągania jednorącz. Bloki pojawią się po przycisku „Koniec rehabilitacji”.</p>`;
+  else {
+    const L = BL.PULL[lv - 1], m = BL.pullMain(st, L), stop = BL.pullPause(st);
+    h += `<p class="lib-sum">Teraz: <b>poziom ${lv}, ${esc(L.name.toLowerCase())}</b>.${lv < n && m ? ' Następny poziom zaproponuję, gdy w dwóch treningach z rzędu zrobisz ' + esc(BL.pullGoal(m)) + ' (licznik w odtwarzaczu), z wysiłkiem do 7 i bólem barku do 2.' : lv === n ? ' To ostatni poziom.' : ''}` +
+      ` Od poziomu ${BL.PULL_CONFIRM} jedna ręka: zmiana wymaga potwierdzenia, ból barku od ${BL.PULL_STOP}/10 wstrzymuje drogę, a od ${BL.PULL_DOWN}/10 zaproponuję poziom niżej. Za nowy poziom +${BL.PULL_PTS} pkt.</p>`;
+    if (stop) h += `<p class="blk-warn">Ból barku ${stop.pain}/10 w ostatnim treningu: droga wstrzymana.</p>`;
+  }
+  h += '<ol class="pp">' + BL.PULL.map(L => `<li${L.lv === lv ? ' class="is-now" aria-current="step"' : L.lv < lv ? ' class="is-done"' : ''}><b>${L.lv}</b><span>${esc(L.name)}</span></li>`).join('') + '</ol>';
+  return h + '</section>';
 }
 // Na karcie wspinania: najwyżej dwa projekty w trakcie.
 function projectsLine(st) {
@@ -267,9 +295,9 @@ function hiitWarn(st, today, id) {
   if (!BL.isHiit(st, id)) return '';
   return BL.hiitNotes(st, BL.weekStart(today)).filter(n => n.kind === 'week' || n.d === today).map(n => `<p class="blk-warn">${esc(n.text)}</p>`).join('');
 }
-function todayBlocksHTML(st, today, prog) {
+function todayBlocksHTML(st, today, prog, ui) {
   const items = BL.dayView(st, today);
-  let h = `<h2 class="sub-h">Trening <button type="button" class="linkish sub-link" data-act="tab" data-v="tydzien">Plan tygodnia</button></h2>${phaseLine(st, today)}${calfLine(st, today)}${proposalsHTML(st, today)}`;
+  let h = `<h2 class="sub-h">Trening <button type="button" class="linkish sub-link" data-act="tab" data-v="tydzien">Plan tygodnia</button></h2>${phaseLine(st, today)}${calfLine(st, today)}${proposalsHTML(st, today, ui)}`;
   if (!items.length) return h + `<p class="empty blk-empty">Dziś bez bloków. Dodasz je w zakładce Tydzień.</p>`;
   h += '<div class="sessions blk-list">';
   const firstOpen = items.findIndex(x => !x.entry && !x.skip && x.block);
@@ -290,7 +318,7 @@ function todayBlocksHTML(st, today, prog) {
     } else if (!b) {
       h += `<p class="sess-list">Tego bloku nie ma już w bibliotece.</p><div class="choices blk-acts"><button type="button" class="chip-btn sm" data-act="b-remove" ${ds}>Usuń z dnia</button></div>`;
     } else {
-      h += `<p class="sess-list">${esc(b.kind === 'run' ? b.note : summary(b))}</p>${hiitWarn(st, today, x.b)}${runInfo(st, b, today)}${hangInfo(st, b, today)}${b.kind === 'climb' ? projectsLine(st) : ''}${b.kind === 'climb' && BL.climbNote(st) ? `<p class="blk-warn">${esc(BL.climbNote(st))}</p>` : ''}`;
+      h += `<p class="sess-list">${esc(b.kind === 'run' ? b.note : summary(b))}</p>${hiitWarn(st, today, x.b)}${runInfo(st, b, today)}${hangInfo(st, b, today)}${pullInfo(st, b)}${b.kind === 'climb' ? projectsLine(st) : ''}${b.kind === 'climb' && BL.climbNote(st) ? `<p class="blk-warn">${esc(BL.climbNote(st))}</p>` : ''}`;
       h += timedRun(b)
         ? `<button type="button" class="go${i === firstOpen ? '' : ' secondary'}" data-act="b-start" ${ds}>${ICON.play}${b.kind === 'run' ? 'Zacznij z zegarem' : 'Zacznij'}</button>`
         : `<button type="button" class="go${i === firstOpen ? '' : ' secondary'}" data-act="b-log" ${ds}>Zapisz trening</button>`;
@@ -516,6 +544,7 @@ function libraryHTML(st, ui) {
     });
     h += '</ul>';
     if (t === 'sila') {
+      h += pullPathHTML(st);
       const later = BL.BUILTIN.filter(b => b.t === t && b.fromPhase && !st.rehabDone && (st.phase || 1) < b.fromPhase);
       later.forEach(b => { h += `<p class="lib-sum lib-later">Od fazy ${b.fromPhase} rehabilitacji: ${esc(b.name)}, ${esc((b.note || '').split('.')[0].toLowerCase())}.</p>`; });
       if (BL.calfPhase(st) === 'rehab') h += '<p class="lib-sum lib-later">HIIT wróci po rehabilitacji łydki, bo ma skoki.</p>';

@@ -91,10 +91,13 @@ const BLOCKSJS = require(path.join(SRC, 'blocks.js'));
 const CORE = ['kolka-deska', 'kolka-kolana', 'deska', 'deska-bok', 'hollow', 'dead-bug'];
 const HIIT = ['pajacyk', 'przysiad', 'wykrok', 'wspinaczka', 'skip-a', 'burpee'];
 const BAR = m => /^dr-/.test(m.id);
+// droga do podciągania jednorącz (kółka, po rehabilitacji)
+const PULL = m => /^(podciag|negatyw)-/.test(m.id);
 const MOVE_SECS = [
   { id: 'ruchy-palce', tape: 'P', chip: 'Palce', name: 'Palce · chwytotablica', meta: 'Rozgrzewka palców i zwisy na listwie', c: '--p3', has: m => m.t === 'palce' },
-  { id: 'ruchy-sila', tape: 'S', chip: 'Siła', name: 'Siła · pompki i kółka', meta: 'Pchanie i podpór, bez podciągania', c: '--p5', has: m => m.t === 'sila' && CORE.indexOf(m.id) < 0 && HIIT.indexOf(m.id) < 0 && !BAR(m) },
+  { id: 'ruchy-sila', tape: 'S', chip: 'Siła', name: 'Siła · pompki i kółka', meta: 'Pchanie i podpór, bez podciągania', c: '--p5', has: m => m.t === 'sila' && CORE.indexOf(m.id) < 0 && HIIT.indexOf(m.id) < 0 && !BAR(m) && !PULL(m) },
   { id: 'ruchy-drazek', tape: 'D', chip: 'Drążek', name: 'Drążek w futrynie', meta: 'Zwis od razu; unoszenie kolan od fazy 4, podciąganie po rehabilitacji', c: '--p4', has: BAR },
+  { id: 'ruchy-podciag', tape: 'J', chip: 'Jednorącz', name: 'Podciąganie · droga do jednorącz', meta: 'Kółka, po rehabilitacji barku: od podchwytu i zawisów do jednej ręki', c: '--p4', has: PULL },
   { id: 'ruchy-hiit', tape: 'H', chip: 'HIIT', name: 'HIIT i trening więzienny', meta: 'Bez sprzętu: przysiady, wykroki, burpee', c: '--p5', has: m => HIIT.indexOf(m.id) >= 0 },
   { id: 'ruchy-core', tape: 'C', chip: 'Core', name: 'Core · brzuch i plecy', meta: 'Deski, łódka, martwy robak, kółka', c: '--p4', has: m => CORE.indexOf(m.id) >= 0 },
   { id: 'ruchy-rozc', tape: 'R', chip: 'Rozciąganie', name: 'Rozciąganie', meta: 'Po biegu i pełne', c: '--p1', has: m => m.t === 'rozc' },

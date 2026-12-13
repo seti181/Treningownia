@@ -155,7 +155,8 @@ function defaults(today) {
     snooze: null, breakAck: null, gates: {}, log: {}, morning: {}, events: [], weight: {}, weightGoal: null, weightGoalAt: 0,
     blocks: {}, week: null, weekAt: 0, days: {}, blog: {}, projects: {}, climbBase: '6a', runBase: 0, levelsAt: 0,
     cycle: { start: addDays(d, -((dow(d) + 6) % 7)), build: 3, recover: 1 }, cycleAt: 0, props: {}, rehabDone: null, rehabDoneAt: 0,
-    calf: { side: null, start: null, run: null, end: null, step: 0, since: 0, t0: 0, checks: [], am: {}, at: 0 }, rdays: {}, tempo: {}, updated: 0
+    calf: { side: null, start: null, run: null, end: null, step: 0, since: 0, t0: 0, checks: [], am: {}, at: 0 }, rdays: {}, tempo: {},
+    pull: { lv: 1, up: {}, at: 0 }, updated: 0
   };
 }
 // Dzień z sesją barku. Sesje łydki (docs/calf.md) leżą w tym samym dzienniku, ale nie przesuwają faz, przerw ani porannej oceny barku.
@@ -459,7 +460,8 @@ const TEMPO_NAMES = { s: 'Wolno', m: 'Średnio', f: 'Szybko' };
 const TEMPO_BASE = { s: [3, 3], m: [2, 2], f: [1, 1] };
 const RAISE = { s: [1, 1, 3], m: [1, 0.5, 2], f: [0.5, 0.5, 1] };
 const BLOK = { s: [3, 1, 2, 1], m: [2, 1, 2, 1], f: [1, 0.5, 2, 0.5] };
-const RHYTHMS = { negatywy: { s: [5, 3], m: [4, 3], f: [3, 3] }, 'pompki-blok': BLOK, 'pompki-blok-plus': BLOK };
+// negatyw jednorącz: opuszczanie 5 s w tempie średnim (droga do podciągania jednorącz)
+const RHYTHMS = { negatywy: { s: [5, 3], m: [4, 3], f: [3, 3] }, 'negatyw-1r': { s: [6, 3], m: [5, 3], f: [4, 3] }, 'pompki-blok': BLOK, 'pompki-blok-plus': BLOK };
 ['lydka-2n', 'lydka-2n-ugiete', 'lydka-2s', 'lydka-2s-ugiete', 'lydka-1n', 'lydka-1n-ugiete', 'lydka-1s', 'lydka-1s-ugiete', 'lydka-plecak', 'lydka-siedzac']
   .forEach(id => { RHYTHMS[id] = RAISE; });
 const rhythm = (exId, t) => (hasOwn(RHYTHMS, exId) ? RHYTHMS[exId] : TEMPO_BASE)[TEMPOS.indexOf(t) >= 0 ? t : 'm'].slice();
@@ -544,7 +546,8 @@ const BADGES = [
   { id: 'wyzwanie1', name: 'Pierwsze wyzwanie', desc: 'Pierwsze zaliczone wyzwanie tygodnia' },
   { id: 'wyzwania10', name: '10 wyzwań', desc: 'Dziesięć zaliczonych wyzwań tygodnia' },
   { id: 'rekord1', name: 'Nowy rekord', desc: 'Pierwszy pobity rekord' },
-  { id: 'rekord10', name: '10 rekordów', desc: 'Dziesięć pobitych rekordów' }
+  { id: 'rekord10', name: '10 rekordów', desc: 'Dziesięć pobitych rekordów' },
+  { id: 'jednoracz', name: 'Jednorącz', desc: 'Pierwsze podciągnięcie jednorącz' }
 ];
 function entryPoints(sid, e) {
   let p = Object.prototype.hasOwnProperty.call(SPTS, sid) ? SPTS[sid] : 10;
@@ -646,6 +649,11 @@ function progress(st, today) {
     climbPts += s.pts;
     if (i === 0) award('projekt1', s.d);
   });
+  // droga do podciągania: punkty za pierwsze wejście na nowy poziom (do poziomu wspinania), odznaka za pierwsze podciągnięcie jednorącz
+  const pullUps = BL ? BL.pullUps(st) : [];
+  pullUps.forEach(u => { addDay(u.d, u.pts); byEntry[u.d + '|pull:' + u.lv] = u.pts; climbPts += u.pts; });
+  const oneArm = BL ? BL.firstOneArm(st) : null;
+  if (oneArm) award('jednoracz', oneArm);
   const mDays = Object.keys(st.morning).sort();
   mDays.forEach((d, i) => { addDay(d, MORNING_PTS); if (i === 6) award('poranek', d); });
   Object.keys((st.calf && st.calf.am) || {}).forEach(d => addDay(d, MORNING_PTS));
@@ -659,7 +667,7 @@ function progress(st, today) {
   const alive = last && today && (diff(last, today) <= 1 || (diff(last, today) === 2 && !shieldUsed[monday(addDays(today, -1))]));
   return {
     total, grade: gradeOf(total), sessions, minutes: Math.round(seconds / 60), streak: alive ? run : 0, best, shields,
-    blocks, runs, climbs, fingers, km: Math.round(km * 10) / 10, fullWeeks, chDone, recordEvents, projectSends,
+    blocks, runs, climbs, fingers, km: Math.round(km * 10) / 10, fullWeeks, chDone, recordEvents, projectSends, pullUps,
     climb: climbLevel(st, climbPts), run: runLevel(st, runPts),
     badges: BADGES.map(b => Object.assign({}, b, { d: earned[b.id] || null })), byEntry, byDay
   };

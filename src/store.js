@@ -176,6 +176,11 @@ function mergeBlocks(out, other) {
   Object.keys(other.props || {}).forEach(id => { const x = other.props[id], y = out.props[id]; if (!y || at(x) > at(y)) out.props[id] = clone(x); });
   out.tempo = out.tempo || {};
   Object.keys(other.tempo || {}).forEach(id => { const x = other.tempo[id], y = out.tempo[id]; if (!y || at(x) > at(y)) out.tempo[id] = clone(x); });
+  // droga do podciągania: poziom z późniejszej zmiany, daty nowych poziomów z obu stron (zostaje wcześniejsza)
+  const pa = isObj(out.pull) ? out.pull : { lv: 1, up: {}, at: 0 }, pb = isObj(other.pull) ? other.pull : { lv: 1, up: {}, at: 0 };
+  const up = Object.assign({}, pa.up || {});
+  Object.keys(pb.up || {}).forEach(k => { if (!own(up, k) || pb.up[k] < up[k]) up[k] = pb.up[k]; });
+  out.pull = at(pb) > at(pa) ? { lv: pb.lv, up, at: at(pb) } : { lv: pa.lv, up, at: at(pa) };
   return out;
 }
 
@@ -250,6 +255,12 @@ function sanitize(o, fallbackDay) {
     const x = o.tempo[id];
     if (BID.test(id) && isObj(x) && PL.TEMPOS.indexOf(x.v) >= 0) d.tempo[id] = { v: x.v, at: at(x) };
   });
+  // droga do podciągania: { lv: 1–7, up: { '2'–'7': dzień pierwszego wejścia na poziom }, at }
+  if (isObj(o.pull)) {
+    const p = o.pull, up = {};
+    if (isObj(p.up)) Object.keys(p.up).forEach(k => { if (/^[2-7]$/.test(k) && typeof p.up[k] === 'string' && DATE.test(p.up[k])) up[k] = p.up[k]; });
+    d.pull = { lv: num(p.lv, 1, 7) ? Math.round(p.lv) : 1, up, at: at(p) };
+  }
   if (o.runBase >= 0 && o.runBase < PL.RUN_LEVELS.length) d.runBase = Math.round(o.runBase);
   d.levelsAt = +o.levelsAt || 0;
   d.updated = +o.updated || 0;

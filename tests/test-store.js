@@ -87,4 +87,15 @@ h2.blocks = S.sanitize({ blocks: { 'palce-73': blk(T(4, 9), 5, 10.5) } }, '2026-
 const hm = S.merge(h1, h2), hi = hm.blocks['palce-73'].items;
 check('merge: block items keep hangs per set, side and weight; the later edit wins', hi[0].sets === 5 && hi[0].rep === 6 && hi[0].repRest === 3 && hi[1].side === 'Lewa ręka, potem prawa' && hi[1].kg === 10.5 && S.canon(S.merge(h2, h1)) === S.canon(hm), JSON.stringify(hi));
 check('sanitize keeps them through a round trip', S.canon(S.sanitize(JSON.parse(JSON.stringify(hm)), '2026-11-01').blocks) === S.canon(hm.blocks));
+
+// droga do podciągania: poziom z późniejszej zmiany, daty nowych poziomów z obu stron (wcześniejsza zostaje)
+const u1 = base(), u2 = base();
+u1.pull = { lv: 3, up: { 2: '2026-11-05', 3: '2026-11-12' }, at: T(5, 8) };
+u2.pull = { lv: 2, up: { 2: '2026-11-06' }, at: T(5, 9) };
+const um = S.merge(u1, u2);
+check('merge: pull level from the later change, level dates from both (earlier kept)', um.pull.lv === 2 && um.pull.at === T(5, 9) && um.pull.up['2'] === '2026-11-05' && um.pull.up['3'] === '2026-11-12' && S.canon(S.merge(u2, u1)) === S.canon(um), JSON.stringify(um.pull));
+const uw = base(); uw.epoch = T(6, 8); uw.updated = T(6, 8);
+check('merge: the pull path survives a history wipe on the other device', S.merge(uw, u1).pull.lv === 3 && S.merge(uw, u1).pull.up['3'] === '2026-11-12' && S.merge(u1, uw).pull.lv === 3);
+check('merge: two fresh states keep level 1', JSON.stringify(S.merge(base(), base()).pull) === '{"lv":1,"up":{},"at":0}');
+check('sanitize keeps the pull path through a round trip', S.canon(S.sanitize(JSON.parse(JSON.stringify(um)), '2026-11-01').pull) === S.canon(um.pull));
 finish([]);

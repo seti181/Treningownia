@@ -600,6 +600,15 @@ fieldset.fld > legend { padding: 0; margin-bottom: 6px; font-weight: 800; font-s
 .wk-warn { margin-bottom: 10px; }
 .lib-i .confirm { margin: 0; }
 .lib-new { margin-top: 22px; max-width: 780px; }
+/* droga do podciągania jednorącz (Siła): 7 poziomów, bieżący wyróżniony */
+.pull-path { padding: 14px; margin: 10px 0 0; max-width: 780px; display: flex; flex-direction: column; gap: 8px; box-shadow: inset 4px 0 0 var(--c, var(--line)); }
+.pull-path .ch-t { margin: 0; }
+.pp { list-style: none; margin: 2px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 134px), 1fr)); gap: 6px; }
+.pp li { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 5px 10px 5px 5px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); color: var(--muted); font-size: 13.5px; font-weight: 700; line-height: 1.2; }
+.pp b { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 7px; background: var(--surface); color: var(--ink); font-family: var(--display); font-weight: 900; font-size: 14px; }
+.pp .is-done { color: var(--ink); }
+.pp .is-now { color: var(--ink); border-color: var(--ink); }
+.pp .is-now b { background: var(--volt); color: var(--on-volt); }
 
 /* ---------- projekty wspinaczkowe ---------- */
 .pj-intro { margin: 0 0 14px; color: var(--muted); max-width: 640px; line-height: 1.45; }

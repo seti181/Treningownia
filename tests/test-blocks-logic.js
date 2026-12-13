@@ -472,4 +472,80 @@ const fcl = S.sanitize({ blocks: { u9: { id: 'u9', name: 'Moje 7/3', kind: 'time
   { ex: 'zwis-15', kind: 'hold', sets: 2, hold: 7, rest: 60, rep: 4, repRest: 'x' }, { ex: 'uginanie-palcow', kind: 'reps', sets: 3, reps: '12', rest: 60, kg: 8.25, side: 'Lewa, potem prawa' }] } } }, MON);
 const fci = fcl.blocks.u9.items;
 check('sanitize: hangs per set and weight kept, out-of-range dropped', fci[0].rep === 6 && fci[0].repRest === 3 && fci[0].kg === -10 && fci[1].rep == null && fci[2].rep === 4 && fci[2].repRest === 3 && fci[3].kg === 8.3 && fci[3].side === 'Lewa, potem prawa', JSON.stringify(fci));
+
+// droga do podciągania jednorącz (owner, 13.12.2026): 7 poziomów na kółkach po rehabilitacji, poziom wyżej tylko jako propozycja
+const PB = id => BL.BUILTIN.find(b => b.id === id), uHas = (s, id) => BL.allBlocks(s).some(b => b.id === id);
+const uNew = done => { const s = PL.defaults(MON); s.rehabDone = done ? MON : null; return s; };
+const ulog = (s, d, k, lv, data, n) => BL.logBlock(s, d, k, BL.getBlock(s, BL.PULL[lv - 1].id), Object.assign({ rpe: 6, pain: 0 }, data), at(n));
+const uprops = (s, d) => BL.proposals(s, d || '2026-11-27').filter(p => p.pull);
+const r1 = n => ({ reps: [{ ex: 'podciaganie', n }] });
+const two = (s, lv, a, b, n0) => { ulog(s, '2026-11-24', 'u' + n0, lv, a, n0); ulog(s, '2026-11-26', 'u' + (n0 + 1), lv, b || a, n0 + 1); };
+let us = uNew(false);
+check('pull path: 7 levels on rings, all after rehab, hidden while it is on', BL.PULL.length === 7 && BL.PULL.every((L, i) => L.lv === i + 1 && PB(L.id).afterRehab && PB(L.id).path === L.lv && !uHas(us, L.id)));
+check('pull path: every level exercise is a pulling one (caught by the rehab rule) and known', BL.PULL.every(L => PB(L.id).items.filter(i => i.kind !== 'time').every(i => PULL.test(i.ex) && !!BL.exOf(i.ex))));
+check('pull path: levels 4–7 are one arm at a time (left, then right)', BL.PULL.slice(3).every(L => PB(L.id).items.filter(i => i.kind === 'reps').every(i => PL.sidesOf(i) && PL.sidesOf(i).join() === 'Lewa,Prawa')));
+two(us, 1, r1([5, 5, 5, 5, 5]), null, 1);
+check('pull path: no proposal while rehab is on, even after two full sessions', !uprops(us).length && !BL.pullPause(us));
+us.rehabDone = MON;
+let uq = uprops(us)[0];
+check('pull path: unlocked after rehab, level 1, goal 5 × 5', BL.PULL.every(L => uHas(us, L.id)) && BL.pullLv(us) === 1 && BL.pullGoal(BL.pullMain(us, BL.PULL[0])) === '5 × 5');
+check('pull path: two sessions with 5 × 5 counted, effort to 7, no pain: level 2 proposed with +25', uq && uq.id === 'pull:up:2:0' && uq.pull.lv === 2 && !uq.confirm && uq.block === 'podciag-p2' && /W dwóch ostatnich treningach 5 × 5/.test(uq.text) && /\+25 pkt/.test(uq.text), uq && uq.text);
+us = uNew(true); ulog(us, '2026-11-26', 'u1', 1, r1([5, 5, 5, 5, 5]), 1);
+check('pull path: one session is not enough', !uprops(us).length);
+us = uNew(true); two(us, 1, r1([5, 5, 5, 5, 5]), Object.assign({ rpe: 8 }, r1([5, 5, 5, 5, 5])), 1);
+check('pull path: effort 8 in one of them: no step', !uprops(us).length);
+us = uNew(true); two(us, 1, r1([5, 5, 5, 5, 4]), r1([5, 5, 5, 5, 5]), 1);
+check('pull path: one set short of the top: no step', !uprops(us).length);
+us = uNew(true); two(us, 1, Object.assign({ pain: 3 }, r1([5, 5, 5, 5, 5])), r1([5, 5, 5, 5, 5]), 1);
+check('pull path: shoulder pain 3 in one of them: no step', !uprops(us).length);
+us = uNew(true); two(us, 1, {}, null, 1);
+check('pull path: nothing counted in the player: no step', !uprops(us).length);
+us = uNew(true); two(us, 1, r1([5, 5, 5, 5, 5]), null, 1);
+check('pull path: no generic "+1 rep" proposal for path blocks', !BL.proposals(us, '2026-11-27').some(p => /^sila:podciag-p/.test(p.id)));
+check('pull path: no step in a recovery week', !uprops(us, '2026-12-15').length && BL.isRecovery(us, '2026-12-15'));
+// przyjęcie: poziom 2, w Moim tygodniu poziom 1 zamienia się na 2, dzień z zrobionym poziomem 1 zostaje, jak był
+BL.setPattern(us, 5, ['podciag-p1'], at(3)); BL.setPattern(us, 4, ['podciag-p1', 'rozc-bieg'], at(4));
+ulog(us, '2026-11-27', 'p0-podciag-p1', 1, Object.assign({ rpe: 5 }, r1([5, 5, 5, 5, 5])), 5);
+const ub = PL.progress(us, '2026-11-27');
+uq = uprops(us)[0];
+BL.applyProposal(us, uq, '2026-11-27', at(10));
+const ua = PL.progress(us, '2026-11-27');
+check('pull path: accepted: level 2, date kept, decision saved', BL.pullLv(us) === 2 && us.pull.up['2'] === '2026-11-27' && us.pull.at === at(10) && us.props[uq.id].s === 'ok');
+check('pull path: Mój tydzień swaps level 1 for 2, today (done) stays as it was', BL.pattern(us)[5].join() === 'podciag-p2' && BL.pattern(us)[4].join() === 'podciag-p2,rozc-bieg'
+  && names(us, '2026-11-27') === 'podciag-p1' && names(us, '2026-12-03') === 'podciag-p2,rozc-bieg' && names(us, '2026-12-04') === 'podciag-p2', names(us, '2026-11-27') + ' / ' + names(us, '2026-12-03'));
+check('pull path: +25 on the day (climbing level too), in the journal data', ua.total - ub.total === BL.PULL_PTS && ua.byEntry['2026-11-27|pull:2'] === 25 && ua.climb.pts - ub.climb.pts === 25 && ua.pullUps.length === 1 && ua.pullUps[0].name === 'Objętość');
+check('pull path: the accepted step does not come back, the next level needs new sessions', !uprops(us).length);
+// poziom niżej i znowu wyżej: punkty tylko za pierwszy raz
+BL.setPull(us, 1, '2026-11-28', at(11)); BL.setPull(us, 2, '2026-11-29', at(12));
+const ua2 = PL.progress(us, '2026-11-29');
+check('pull path: down and up again: no second +25', ua2.total === ua.total && us.pull.up['2'] === '2026-11-27' && BL.pattern(us)[5].join() === 'podciag-p2');
+// poziom 3 → 4: drugie potwierdzenie
+const u3 = uNew(true); u3.pull = { lv: 3, up: { 2: '2026-11-10', 3: '2026-11-17' }, at: at(0) };
+two(u3, 3, { reps: [{ ex: 'podciaganie', n: [12, 12, 12, 12] }] }, null, 1);
+uq = uprops(u3)[0];
+check('pull path: level 4 (one arm) needs a second confirmation, goal 4 × 12', uq && uq.pull.lv === 4 && uq.confirm === true && /4 × 12/.test(uq.text), uq && uq.text);
+// poziomy 4–7: ból barku od 3 wstrzymuje, od 4 propozycja poziomu niżej (także w tygodniu odciążenia i przy alarmie)
+const u4 = uNew(true); u4.pull = { lv: 4, up: { 2: '2026-11-10', 3: '2026-11-17', 4: '2026-11-20' }, at: at(0) };
+const arch = n => ({ reps: [{ ex: 'podciag-lucznik', n }] });
+check('pull path: level 4 goal is per arm', BL.pullGoal(BL.pullMain(u4, BL.PULL[3])) === '4 × 5 na rękę');
+two(u4, 4, arch([5, 5, 5, 5]), Object.assign({ pain: 3 }, arch([5, 5, 5, 5])), 1);
+check('pull path: level 4 with shoulder pain 3: paused, no step and no step down', BL.pullPause(u4) && BL.pullPause(u4).pain === 3 && !uprops(u4).length);
+ulog(u4, '2026-12-15', 'u9', 4, Object.assign({ pain: 4 }, arch([3, 3, 2, 2])), 9);
+uq = uprops(u4, '2026-12-15')[0];
+check('pull path: shoulder pain 4: level 3 proposed even in a recovery week with the alarm on', uq && uq.id === 'pull:down:4:2026-12-15' && uq.pull.lv === 3 && !uq.confirm && BL.shoulderAlarm(u4, '2026-12-15') && BL.isRecovery(u4, '2026-12-15'), uq && uq.text);
+BL.applyProposal(u4, uq, '2026-12-15', at(20));
+check('pull path: down accepted: level 3, earlier dates kept, the pause is over',BL.pullLv(u4) === 3 && u4.pull.up['4'] === '2026-11-20' && !BL.pullPause(u4));
+const ul2 = uNew(true); ul2.pull = { lv: 2, up: { 2: '2026-11-10' }, at: at(0) };
+ulog(ul2, '2026-11-26', 'u1', 2, { pain: 2 }, 1);
+check('pull path: pain 2 on levels 1–3 is fine (no pause, no step down)', !BL.pullPause(ul2) && !uprops(ul2).some(p => /^pull:down/.test(p.id)));
+// odznaka: pierwsze podciągnięcie jednorącz (policzone, obie ręce)
+const u7 = uNew(true); u7.pull = { lv: 7, up: {}, at: at(0) };
+ulog(u7, '2026-11-24', 'u1', 7, { reps: [{ ex: 'podciag-1r', n: [0, 0, 0, 0, 0] }] }, 1);
+check('one-arm badge: not for zero counted reps', !PL.progress(u7, '2026-11-27').badges.find(b => b.id === 'jednoracz').d && BL.firstOneArm(u7) === null);
+ulog(u7, '2026-11-26', 'u2', 7, { reps: [{ ex: 'podciag-1r', n: [1, 0, 0, 0, 0] }] }, 2);
+check('one-arm badge: the first counted one-arm pull-up', PL.progress(u7, '2026-11-27').badges.find(b => b.id === 'jednoracz').d === '2026-11-26' && !uprops(u7).length);
+// walidacja: stan drogi
+const ucl = S.sanitize({ pull: { lv: 9, up: { 1: '2026-11-01', 2: '2026-11-02', 8: '2026-11-03', constructor: '2026-11-04', 3: 'wczoraj' }, at: 5 } }, MON);
+check('sanitize: pull level out of range → 1, only levels 2–7 with real dates', ucl.pull.lv === 1 && JSON.stringify(ucl.pull.up) === '{"2":"2026-11-02"}' && ucl.pull.at === 5, JSON.stringify(ucl.pull));
+check('sanitize: a good pull state stays', JSON.stringify(S.sanitize({ pull: { lv: 4, up: { 2: '2026-11-02', 4: '2026-11-20' }, at: 7 } }, MON).pull) === '{"lv":4,"up":{"2":"2026-11-02","4":"2026-11-20"},"at":7}');
 finish([]);
