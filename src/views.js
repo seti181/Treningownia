@@ -644,7 +644,7 @@ const MENU = [
   ['atlas', 'Atlas ćwiczeń', 'Wszystkie ćwiczenia w ruchu'],
   ['plan', 'Rehabilitacja barku', 'Faza, start od nowa, progi i zasady bólu'],
   ['lydka', 'Rehabilitacja łydki', 'Ćwiczenia po rehabilitacji barku, marsze zamiast biegów'],
-  ['ustawienia', 'Ustawienia', 'Konto, kopia zapasowa, dźwięk']
+  ['ustawienia', 'Ustawienia', 'Konto, kopia, dźwięk, wygląd']
 ];
 function moreHTML(st, today, ui) {
   let h = `<header class="t-head"><p class="eyebrow">Więcej</p><h1 class="t-title">Więcej</h1></header><ul class="menu">`;
@@ -702,6 +702,12 @@ function settingsHTML(st, today, ui, sync) {
   h += `<section class="card form" id="poziomy"><h2>Poziomy startowe</h2><p>Poziom, od którego liczy się Twoja droga. Zmiana nie kasuje punktów.</p><div class="row">` +
     `<label class="fld sm"><span>Wspinanie</span><select id="lv-climb">${PL.GRADES.map(g => `<option${g[0] === st.climbBase ? ' selected' : ''}>${g[0]}</option>`).join('')}</select></label>` +
     `<label class="fld sm"><span>Bieganie</span><select id="lv-run">${PL.RUN_LEVELS.map((r, i) => `<option value="${i}"${i === (st.runBase | 0) ? ' selected' : ''}>${esc(r[0])}</option>`).join('')}</select></label></div></section>`;
+  // wygląd (zostaje na tym telefonie, jak dźwięk)
+  const th = ui.theme || 'auto';
+  h += `<section class="card form"><h2>Wygląd</h2><p>Przycisk u góry ekranu (księżyc albo słońce) od razu przełącza jasny i ciemny.</p><fieldset class="radios"><legend class="sr-only">Motyw</legend>
+<label><input type="radio" name="motyw" value="auto"${th === 'auto' ? ' checked' : ''}><span>Jak w telefonie <small>jasny albo ciemny, tak jak ustawienia telefonu</small></span></label>
+<label><input type="radio" name="motyw" value="light"${th === 'light' ? ' checked' : ''}><span>Jasny</span></label>
+<label><input type="radio" name="motyw" value="dark"${th === 'dark' ? ' checked' : ''}><span>Ciemny</span></label></fieldset></section>`;
   // dźwięk
   const snd = ui.sound;
   h += `<section class="card form"><h2>Dźwięk w trakcie treningu</h2><fieldset class="radios"><legend class="sr-only">Dźwięk</legend>

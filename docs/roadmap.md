@@ -14,7 +14,7 @@ One app that:
 
 Targets: a **1:20 half marathon** (3:47 min/km) by late 2028 and **7c** in climbing by May 2027. Running and climbing are separate tracks in one week: about 3 runs and 3 climbs a week, Sunday always a climb, 6–7 training days with easier periods. The shoulder rehab is still on and keeps its rules (CLAUDE.md): no pull-ups or pulling blocks; straight-arm hangboard hangs are allowed. The calf rehab is on too: marches instead of runs until its running checks pass (docs/calf.md).
 
-## Where things stand (12 December 2026)
+## Where things stand (13 December 2026)
 
 Live at https://seti181.github.io/Treningownia/ (public repository github.com/seti181/Treningownia). Every push to `main` runs the tests and publishes only if they pass.
 
@@ -22,7 +22,7 @@ Live at https://seti181.github.io/Treningownia/ (public repository github.com/se
 
 | Area | State | Docs |
 |---|---|---|
-| App shell: Treningownia, tabs Dziś / Tydzień / Dziennik / Postęp / Więcej in a bottom bar, installable and offline (PWA), backup file; the "Sportowy" look (Archivo, volt accent, dark player) | done | architecture.md |
+| App shell: Treningownia, tabs Dziś / Tydzień / Dziennik / Postęp / Więcej in a bottom bar, installable and offline (PWA), backup file; the "Sportowy" look (Archivo, volt accent, dark player); light, dark or the phone's theme (header button, Ustawienia → Wygląd) | done | architecture.md |
 | Shoulder rehab: 5 phases, timed player with voice, morning check, pain rules, gates, breaks and restarts, scale readings worked out from the logged weight, 33 animated exercises; sessions moved, skipped, removed or added per day (warnings for strength or the calf two days in a row); "Koniec rehabilitacji" switch (off until the owner flips it) | done | rehab.md |
 | Calf rehab: seven levels right after the shoulder session (Tue, Thu, Sat), proposals up and down, marches instead of runs, running checks, walk-jogs back to running, 12 animated exercises | done | calf.md |
 | Body weight: daily entry, 7-day average, chart, goal, pace per week, goal date, "losing too fast" note | done | weight.md |
@@ -99,3 +99,4 @@ Items 1 to 4 are built and live (see the decision log). Item 5 was the "later an
 - 2026-12-12: new look, picked by the owner from three proposals on a design canvas: "Sportowy" (Archivo wide headings, volt accent, flat cards, segmented bars, a bottom tab bar, the player always dark; new app icon in the same colours). Same screens, words and class names.
 - 2026-12-12: rehab sessions can be changed per day, at the owner's request ("they are fixed"): on Tydzień and Dziś each shoulder or calf session can be moved, skipped, removed or added, for that date only, like the blocks. The owner chose warnings over rules: strength or the calf two days in a row shows a line, nothing moves by itself. Doses, the red-morning rule and the pain rules stay.
 - 2026-12-12: check on the calf rehab: it goes well; the level stays as it is, nothing to tune.
+- 2026-12-13: dark mode as an option, at the owner's request, with the owner's go: a moon or sun button in the header switches light and dark at once; Ustawienia → Wygląd has "Jak w telefonie" (default), "Jasny" and "Ciemny". Kept on the phone like the sound mode, not in the backup. To fit the button on phones, the wordmark next to the logo shows only when there is room. The player stays dark.

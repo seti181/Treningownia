@@ -180,7 +180,7 @@ function renderPanel(name) {
   else if (name === 'waga') { box.innerHTML = V.weightHTML(state, t, ui, sync); mountChart(); }
   else if (name === 'plan') box.innerHTML = V.planHTML(state, t, prog, ui, sync);
   else if (name === 'ustawienia') {
-    Object.assign(ui, { sound: effMode(), hasVoice: !!plVoice, cloudOn, standalone: standalone(), canShare: canShareFiles() });
+    Object.assign(ui, { sound: effMode(), theme, hasVoice: !!plVoice, cloudOn, standalone: standalone(), canShare: canShareFiles() });
     box.innerHTML = V.settingsHTML(state, t, ui, sync);
   }
   stale[name] = false;
@@ -381,6 +381,7 @@ document.addEventListener('click', e => {
   switch (act) {
     case 'start': startSession(b.dataset.s, b); break;
     case 'tab': showTab(b.dataset.v); break;
+    case 'theme': setTheme(isDark() ? 'light' : 'dark'); break;
     case 'morning': withGain(() => { state.morning[t] = b.dataset.v; }, 'Poranna ocena zapisana'); break;
     case 'snooze': state.snooze = PL.addDays(t, 7); commit(); toast('Zostajesz w tej fazie jeszcze tydzień'); break;
     case 'open-gates': showTab('postep', { scroll: false }); scrollToEl('gates-h'); break;
@@ -892,6 +893,7 @@ document.addEventListener('change', e => {
   else if (n.id === 'st-phase') { ui.stPhase = +n.value; ui.stDay = 1; ui.stRung = 0; renderPanel('plan'); }
   else if (n.id === 'st-rung') ui.stRung = +n.value;
   else if (n.name === 'snd') setMode(n.value);
+  else if (n.name === 'motyw') setTheme(n.value);
   else if (n.id === 'w-add-date') { ui.wDate = n.value; paintAddHint(); }
   else if (n.id === 'bk-file') readBackupFile(n.files && n.files[0]);
   else if (n.id === 'cy-build' || n.id === 'cy-rec' || n.id === 'cy-start') {
@@ -1044,6 +1046,37 @@ function setMode(m) {
   stale.ustawienia = true;
 }
 const effMode = () => (mode === 'voice' && !plVoice ? 'beep' : mode);
+
+// ================= motyw: jak w telefonie, jasny, ciemny =================
+// Wybór zostaje na tym telefonie (jak dźwięk), poza stanem i kopią. Ten sam klucz czyta skrypt w <head>
+// (THEME_JS w tools/build.js), więc strona od razu rysuje się w wybranym motywie.
+const THEME_KEY = 'treningownia-motyw';
+let theme = 'auto';
+try { const v = localStorage.getItem(THEME_KEY); if (v === 'light' || v === 'dark') theme = v; } catch (e) { /* brak */ }
+let darkMq = null;
+try { darkMq = window.matchMedia('(prefers-color-scheme: dark)'); } catch (e) { darkMq = null; }
+const isDark = () => theme === 'dark' || (theme === 'auto' && !!(darkMq && darkMq.matches));
+function paintTheme() {
+  const root = document.documentElement;
+  if (theme === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', theme);
+  // pasek telefonu: przy wybranym motywie oba znaczniki dostają jego kolor, przy „jak w telefonie” wracają do swoich (data-c)
+  const metas = Array.from(document.querySelectorAll('meta[name="theme-color"]'));
+  const own = m => m.getAttribute('data-c') || m.getAttribute('content');
+  const of = which => { const m = metas.find(x => (x.getAttribute('media') || '').indexOf(which) >= 0); return m ? own(m) : ''; };
+  metas.forEach(m => m.setAttribute('content', theme === 'auto' ? own(m) : (of(theme) || own(m))));
+  const b = $('theme-btn');
+  if (b) b.setAttribute('aria-pressed', isDark() ? 'true' : 'false');
+  document.querySelectorAll('input[name="motyw"]').forEach(r => { r.checked = r.value === theme; });
+}
+function setTheme(v) {
+  if (['auto', 'light', 'dark'].indexOf(v) < 0) return;
+  theme = v;
+  try { if (v === 'auto') localStorage.removeItem(THEME_KEY); else localStorage.setItem(THEME_KEY, v); } catch (e) { /* brak */ }
+  paintTheme();
+  stale.ustawienia = true;
+}
+if (darkMq) { const f = () => paintTheme(); if (darkMq.addEventListener) darkMq.addEventListener('change', f); else if (darkMq.addListener) darkMq.addListener(f); }
+paintTheme();
 function audioInit() {
   try {
     if (!ac) { const C = window.AudioContext || window.webkitAudioContext; if (C) ac = new C(); }

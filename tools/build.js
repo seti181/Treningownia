@@ -35,7 +35,9 @@ const PH = [
 ];
 
 const ICO = {
-  x: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  moon: '<svg class="ico th-moon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.4 10.2A5.8 5.8 0 015.8 2.6a5.8 5.8 0 107.6 7.6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
+  sun: '<svg class="ico th-sun" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.9" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 1.2v1.7M8 13.1v1.7M1.2 8h1.7M13.1 8h1.7M3.2 3.2l1.2 1.2M11.6 11.6l1.2 1.2M3.2 12.8l1.2-1.2M11.6 4.4l1.2-1.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+  x:'<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
   snd: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h2.6L8 3.2v9.6L4.6 10H2z" fill="currentColor"/><path class="snd-w" d="M10.4 5.6a3.4 3.4 0 010 4.8M12.3 3.8a6 6 0 010 8.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
   l: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   r: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -187,10 +189,14 @@ if (!icons.length) console.warn('src/icons/ has no PNG icons: run  node tools/ic
 // tylko do Firebase (logowanie, token, Firestore). Nowy zewnętrzny adres trzeba dopisać tutaj, inaczej przeglądarka go zablokuje.
 const FONT_ONLOAD = "this.media='all'";
 const scriptBodies = SCRIPTS.map(f => '\n' + read(f) + '\n');
+// Motyw wybrany na tym telefonie (Ustawienia → Wygląd, przycisk w nagłówku) zanim strona się narysuje: bez mignięcia
+// złych kolorów. Klucz i wartości jak THEME_KEY w trainer.js; 'auto' (albo brak) zostawia motyw telefonu.
+const THEME_JS = "try{var t=localStorage.getItem('treningownia-motyw');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);" +
+  "document.querySelectorAll('meta[name=theme-color]').forEach(function(m){m.setAttribute('content',t==='dark'?'" + DARK_BG + "':'" + LIGHT_BG + "')})}}catch(e){}";
 const sha = s => "'sha256-" + crypto.createHash('sha256').update(s, 'utf8').digest('base64') + "'";
 const CSP = [
   "default-src 'none'",
-  'script-src ' + scriptBodies.map(sha).join(' ') + " 'unsafe-hashes' " + sha(FONT_ONLOAD),
+  'script-src ' + scriptBodies.concat(THEME_JS).map(sha).join(' ') + " 'unsafe-hashes' " + sha(FONT_ONLOAD),
   "style-src 'unsafe-inline' https://fonts.googleapis.com",
   'font-src https://fonts.gstatic.com',
   "img-src 'self'",
@@ -209,8 +215,9 @@ const html = `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Treningownia</title>
 <meta name="description" content="Plan treningowy, dziennik i postęp">
-<meta name="theme-color" content="${LIGHT_BG}" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="${DARK_BG}" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="${LIGHT_BG}" data-c="${LIGHT_BG}" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="${DARK_BG}" data-c="${DARK_BG}" media="(prefers-color-scheme: dark)">
+<script>${THEME_JS}</script>
 <link rel="manifest" href="manifest.webmanifest">
 ${hasIcon('icon-192.png') ? '<link rel="icon" type="image/png" href="icons/icon-192.png">\n' : ''}${hasIcon('apple-touch-180.png') ? '<link rel="apple-touch-icon" href="icons/apple-touch-180.png">\n' : ''}<link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -224,6 +231,7 @@ ${playerCss}
 <header class="app-head"><div class="wrap">
 <p class="brand"><span class="brand-ico">${ICO.ring}</span><span class="brand-t"><b>Treningownia</b><small>plan · dziennik · postęp</small></span></p>
 <div id="hdr-prog" class="hdr-prog">${VIEWS.headChip(pr0)}</div>
+<button type="button" class="th-btn" id="theme-btn" data-act="theme" aria-label="Ciemny motyw" aria-pressed="false">${ICO.moon}${ICO.sun}</button>
 </div></header>
 <nav class="tabs" aria-label="Sekcje"><div class="wrap"><div class="tablist" role="tablist">
 ${tabBtns}

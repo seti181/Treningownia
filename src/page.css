@@ -63,12 +63,13 @@ h1, h2, h3 { margin: 0; text-wrap: balance; }
 .t-title, .sub-h, .ch-t, .cc-h, .w-h2, .form h2, .rules h2, .lvup-in h2, .phase-head h2, .wk-h, .jr-d, .pl-done h2, .pl-sheet-in h2 { font-family: var(--display); font-stretch: 125%; }
 
 /* ---------- nagłówek i nawigacja ---------- */
-.app-head .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 12px 4px; }
-.brand { display: flex; align-items: center; gap: 9px; margin: 0; min-width: 0; flex: 1 1 auto; }
+.app-head .wrap { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-block: 12px 4px; }
+/* napis obok logo znika, gdy się nie mieści (przechodzi do drugiej linii, którą obcina wysokość): przycisk motywu i znaczniki poziomów mają pierwszeństwo */
+.brand { display: flex; flex-wrap: wrap; align-items: center; column-gap: 9px; height: 32px; overflow: hidden; margin: 0; min-width: 0; flex: 1 1 auto; }
 .brand-ico { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 10px; background: var(--logo-bg); color: var(--logo-ink); box-shadow: inset 0 0 0 1px var(--line); }
 .brand-ico svg { width: 22px; height: 22px; }
 .brand-ico svg circle:first-of-type { stroke: var(--volt); }
-.brand-t { display: flex; flex-direction: column; line-height: 1.1; min-width: 0; }
+.brand-t { display: flex; flex-direction: column; justify-content: center; height: 32px; line-height: 1.1; flex: none; }
 .brand-t b { font-family: var(--display); font-stretch: 125%; font-weight: 900; font-size: 15px; letter-spacing: .01em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brand-t small { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
 .hp { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px 5px 5px; min-height: 44px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); cursor: pointer; }
@@ -80,6 +81,17 @@ h1, h2, h3 { margin: 0; text-wrap: balance; }
 .hp-streak .ico { color: var(--flame); }
 .hp-streak.is-zero { color: var(--muted); }
 .hp-streak.is-zero .ico { color: var(--muted); opacity: .7; }
+/* przycisk motywu: księżyc w jasnym, słońce w ciemnym (pokazuje CSS, więc zgadza się od pierwszej klatki) */
+.th-btn { width: 44px; height: 44px; flex: none; display: grid; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); cursor: pointer; }
+@media (hover: hover) { .th-btn:hover { background: var(--surface-2); } }
+.th-btn .ico { width: 20px; height: 20px; }
+.th-sun { display: none; }
+:root[data-theme="dark"] .th-moon { display: none; }
+:root[data-theme="dark"] .th-sun { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .th-moon { display: none; }
+  :root:not([data-theme="light"]) .th-sun { display: block; }
+}
 .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--nav-bg); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); }
 .tabs .wrap { padding-left: max(4px, env(safe-area-inset-left, 0px)); padding-right: max(4px, env(safe-area-inset-right, 0px)); }
 .tablist { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); max-width: 560px; margin: 0 auto; padding: 7px 0 8px; }
@@ -803,7 +815,7 @@ footer a { color: var(--ink); }
   .hp { gap: 5px; padding: 4px 8px 4px 4px; }
   .hp .gtag { font-size: 13px; padding: 0 7px; }
   .hp .rtag { font-size: 10.5px; }
-  .brand { gap: 7px; }
+  .brand { column-gap: 7px; }
   .brand-t b { font-size: 13px; font-stretch: 75%; }
   .tablist [role="tab"] { font-size: 10px; letter-spacing: .03em; }
   .tpill { width: 46px; }
