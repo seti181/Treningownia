@@ -497,34 +497,67 @@ const holdSeq = (pose) => [
   { p: pose, m: 0.5, h: 0.4, eff: 0 }
 ];
 
-// zwis z podparciem nóg (kółka nisko, waga pod stopami)
+// kierunki kończyn: prosto, lustrzanie (prawa strona), cała kończyna lustrzanie
+const straight = d => ({ a: d, b: d });
+const mirror = d => [-d[0], d[1], d[2]];
+const flip = o => ({ a: mirror(o.a), b: mirror(o.b) });
+
+// ---------- drążek w futrynie (drążek na 212 cm) ----------
+// Owner, 14.12.2026: wszystkie zwisy i podciągania, także w rehabilitacji, są na drążku; kółka zostają do wiosłowania, pchania i core.
+const DBY = 212;
+const DOOR = [
+  { t: 'box', c: [52, 107, -6], h: [4, 107, 8], k: 'wall' }, { t: 'box', c: [-52, 107, -6], h: [4, 107, 8], k: 'wall' },
+  { t: 'box', c: [0, 218, -6], h: [56, 4, 8], k: 'wall' },
+  { t: 'bar', a: [-48, DBY, 0], b: [48, DBY, 0] }
+];
+const KNEES_BACK = { l: { a: [0.03, -1, 0.08], b: [0.02, -0.35, -0.94] }, f: [0.1, -0.6, -0.8] };
+// zwis: wysokość bioder, łopatki, nogi (l: lewa noga, prawa lustrzanie), rozstaw dłoni, kierunek łokci, pochylenie
+const DB = (rootY, sc, legs, hx, armPole, pitch, rootZ) => {
+  const ap = armPole || [1, 0, 0.2];
+  return P({
+    root: [0, rootY, rootZ || 0], pitch: pitch || 0, scap: { l: sc, r: sc }, head: [0, 1, 0.08],
+    lA: { ik: [hx || 24, DBY, 0], pole: ap }, rA: { ik: [-(hx || 24), DBY, 0], pole: [-ap[0], ap[1], ap[2]] },
+    lL: legs.l, rL: legs.l.ik ? { ik: mirror(legs.l.ik), pole: mirror(legs.l.pole) } : flip(legs.l), lF: legs.f, rF: mirror(legs.f)
+  });
+};
+const D_PAS = DB(97, [6, 1], KNEES_BACK), D_ACT = DB(105, [-3, -1], KNEES_BACK);
+const pullSeq = (hx, pole) => [
+  { p: DB(105, [-3, -1], KNEES_BACK, hx, pole), h: 0.4 },
+  { p: DB(152, [-2, -2], KNEES_BACK, hx, pole), m: 1.1, h: 0.3, glow: 1 },
+  { p: DB(105, [-3, -1], KNEES_BACK, hx, pole), m: 1.4, h: 0.3 }
+];
+const D_BOX = DB(97, [6, 1], { l: { ik: [10, 44, -30], pole: [0.1, 0, 1] }, f: [0.15, 0, 1] }, 24, null, 0, -6); // stopy na skrzynce za plecami
+// BG: zwis na drążku; root = [x, y, z] (ciało idzie pod rękę, która ciągnie), lA/rA: dłoń na drążku albo na ręczniku/gumie (IK),
+// albo ręka wolna (FK). Wysokości: zwis 105, łokcie 90° 123, broda nad drążkiem 152 (jak pullSeq).
+const BG = (root, sc, lA, rA) => P({
+  root, scap: { l: sc, r: sc }, head: [0, 1, 0.08], lA, rA,
+  lL: KNEES_BACK.l, rL: flip(KNEES_BACK.l), lF: KNEES_BACK.f, rF: mirror(KNEES_BACK.f)
+});
+const ON = (x, y, pole) => ({ ik: [x, y == null ? DBY : y, 0], pole: pole || (x > 0 ? [1, -0.5, 0.3] : [-1, -0.5, 0.3]) });
+const FREE_ARM = { a: [-0.15, -0.95, 0.25], b: [0.75, 0.55, 0.3] }; // prawa ręka luźno na klatce
+const B_HANG = BG([0, 105, 0], [-3, -1], ON(26), ON(-26));
+const B_BOX = { t: 'box', c: [0, 22, -34], h: [20, 22, 15] }; // krzesło albo skrzynka za plecami: wejście na górę
+// negatyw: na górze ze skrzynki, opuszczanie do zwisu, skok cięciem z powrotem na górę
+const negSeq = (top, bottom, sec, badge) => [
+  { p: top, h: 0.6 },
+  { p: bottom, m: sec, h: 0.5, glow: 1, mbadge: badge },
+  { p: top, m: 0.7, h: 0.1, cut: true }
+];
+
+// zwis z podparciem nóg: waga łazienkowa na krześle pod drążkiem, kolana ugięte (stopy na wadze, ok. 49 cm nad podłogą)
+const CHAIR_SC = [{ t: 'box', c: [0, 22, 6], h: [20, 22, 19] }, { t: 'scale', c: [0, 46.5, 6], h: [17, 2.5, 14] }];
 const HS = (rootY, sc) => P({
   root: [0, rootY, 0], scap: { l: sc, r: sc },
-  lA: { ik: [27, 175, 0], pole: [1, 0, 0.2] }, rA: { ik: [-27, 175, 0], pole: [-1, 0, 0.2] },
-  lL: { ik: [11, 9, 8], pole: [0.15, 0, 1] }, rL: { ik: [-11, 9, 8], pole: [-0.15, 0, 1] },
+  lA: { ik: [24, DBY, 0], pole: [1, 0, 0.2] }, rA: { ik: [-24, DBY, 0], pole: [-1, 0, 0.2] },
+  lL: { ik: [11, 53, 8], pole: [0.15, 0, 1] }, rL: { ik: [-11, 53, 8], pole: [-0.15, 0, 1] },
   lF: [0.15, 0, 1], rF: [-0.15, 0, 1]
 });
-const HS_P = HS(60, [6, 1]), HS_A = HS(70, [-4, -1]);
+const HS_P = HS(97, [6, 1]), HS_A = HS(107, [-4, -1]);
 const wallBar = (y) => [
   { t: 'box', c: [0, y / 2 + 25, -50], h: [62, y / 2 + 25, 2], k: 'wall' },
   { t: 'bar', a: [-48, y, 0], b: [48, y, 0] },
   { t: 'bar', a: [44, y, 0], b: [44, y, -48], w: 3.6 }, { t: 'bar', a: [-44, y, 0], b: [-44, y, -48], w: 3.6 }
 ];
-const HS_PROPS = [{ t: 'rings', x: 27, y: 175, z: 0, vis: 34 }, { t: 'scale', c: [0, 2.5, 6], h: [17, 2.5, 14] }];
-
-// kółka wysoko (pełny zwis)
-const HB = (rootY, sc, lT, pole, armPole, lF) => P({
-  root: [0, rootY, lT && lT.rz != null ? lT.rz : 0], scap: { l: sc, r: sc },
-  lA: { ik: [28, 230, 0], pole: armPole || [1, 0, 0.2] }, rA: { ik: [-28, 230, 0], pole: armPole ? [-armPole[0], armPole[1], armPole[2]] : [-1, 0, 0.2] },
-  lL: { ik: [lT.x, lT.y, lT.z], pole: pole || [0.1, 0, 1] }, rL: { ik: [-lT.x, lT.y, lT.z], pole: pole ? [-pole[0], pole[1], pole[2]] : [-0.1, 0, 1] },
-  lF: lF || [0.1, -0.5, 0.85], rF: lF ? [-lF[0], lF[1], lF[2]] : [-0.1, -0.5, 0.85]
-});
-const HB_PROPS = (box) => {
-  const a = [{ t: 'rings', x: 28, y: 230, z: 0, vis: 26 }];
-  if (box) a.push({ t: 'box', c: [0, 20, -30], h: [22, 20, 17] });
-  return a;
-};
-const ONBOX = HB(121, [0, 0], { x: 10, y: 44, z: -28, rz: -8 }, [0.1, 0, 1], null, [0.15, 0, 1]);
 
 // pompki
 function plank(neckY, prot) {
@@ -589,15 +622,16 @@ const IR = (neck, iDeg, sc, hx) => {
   });
 };
 
-// podciąganie na kółkach z pomocą nóg (kółka na wysokości brody, stopy na wadze)
-const RG_H = [21, 150, 4];
+// podciąganie z pomocą nóg na drążku: waga na podwyższeniu ok. 65–70 cm, stojąc prosto broda jest nad drążkiem,
+// więc nogi pomagają do samej góry (owner, 14.12.2026)
+const PLAT_SC = [{ t: 'box', c: [0, 33, 8], h: [20, 33, 18] }, { t: 'scale', c: [0, 68.5, 8], h: [17, 2.5, 14] }];
 const RP = (rootY, rootZ, sc, armPole, kneeZ) => P({
   root: [0, rootY, rootZ], scap: { l: sc, r: sc }, head: [0, 1, 0.12],
-  lA: { ik: RG_H, pole: armPole }, rA: { ik: [-RG_H[0], RG_H[1], RG_H[2]], pole: [-armPole[0], armPole[1], armPole[2]] },
-  lL: { ik: [11, 9, 10], pole: [0.15, 0, kneeZ || 1] }, rL: { ik: [-11, 9, 10], pole: [-0.15, 0, kneeZ || 1] },
+  lA: { ik: [21, DBY, 4], pole: armPole }, rA: { ik: [-21, DBY, 4], pole: [-armPole[0], armPole[1], armPole[2]] },
+  lL: { ik: [11, 75, 10], pole: [0.15, 0, kneeZ || 1] }, rL: { ik: [-11, 75, 10], pole: [-0.15, 0, kneeZ || 1] },
   lF: [0.15, 0, 1], rF: [-0.15, 0, 1]
 });
-const RP_B = RP(43, -9, [6, 1], [1, 0, 0.25]), RP_S = RP(48, -9, [-3, -1], [1, -0.1, 0.2]), RP_T = RP(91, -5, [-4, -2], [0.9, -1, -0.25]);
+const RP_B = RP(105, -9, [6, 1], [1, 0, 0.25]), RP_S = RP(110, -9, [-3, -1], [1, -0.1, 0.2]), RP_T = RP(153, -5, [-4, -2], [0.9, -1, -0.25]);
 
 // półklęk
 const HK = (lA, sc) => P({
@@ -613,8 +647,6 @@ const PY = (lA, sc) => P({
   lF: [0.05, -0.7, -0.7], rF: [-0.05, -0.7, -0.7]
 });
 
-const straight = d => ({ a: d, b: d });
-const mirror = d => [-d[0], d[1], d[2]];
 const WU = d => P({ lA: straight(d), rA: straight(mirror(d)) });
 
 const EX = [
@@ -671,9 +703,9 @@ const EX = [
   },
   {
     id: 'zwis-podparty', ph: 1, name: 'Aktywny zwis z podparciem nóg', dose: '5 × 10–20 s', arms: '15–20 → 32',
-    cues: ['Stopy na wadze, dłonie na kółkach', 'Ściągnij łopatki w dół i trzymaj', 'Ból najwyżej 3/10'],
+    cues: ['Waga na krześle pod drążkiem, stopy na wadze, kolana ugięte', 'Ściągnij łopatki w dół i trzymaj', 'Ból najwyżej 3/10'],
     cam: { az: 25, el: 8 },
-    props: [...HS_PROPS, { t: 'arrow', at: 'lS', off: [0, 6, -9], dir: [0, -1, 0], len: 12 }, { t: 'glow', at: 'lArm' }],
+    props: [...DOOR, ...CHAIR_SC, { t: 'arrow', at: 'lS', off: [0, 6, -9], dir: [0, -1, 0], len: 12 }, { t: 'glow', at: 'lArm' }],
     seq: [{ p: HS_P, h: 0.8 }, { p: HS_A, m: 0.9, h: 2.4, eff: 1, glow: 1, badge: 'TRZYMAJ' }, { p: HS_P, m: 0.9, h: 0.4 }]
   },
   {
@@ -687,8 +719,8 @@ const EX = [
     id: 'zwis-pasywny', ph: 1, name: 'Zwis pasywny', dose: '10–20 s', load: 'Masa ciała, tylko bez bólu',
     cues: ['Wejdź w zwis ze skrzynki, nie skacz', 'Barki luźno', 'Zejdź na skrzynkę'],
     cam: { az: 25, el: 8 },
-    props: HB_PROPS(true),
-    seq: [{ p: ONBOX, h: 0.8 }, { p: HB(115, [6, 1], { x: 9, y: 31, z: 5 }), m: 0.9, h: 2.6, badge: 'TRZYMAJ' }, { p: ONBOX, m: 0.9, h: 0.5 }]
+    props: [...DOOR, B_BOX],
+    seq: [{ p: D_BOX, h: 0.8 }, { p: D_PAS, m: 0.9, h: 2.6, badge: 'TRZYMAJ' }, { p: D_BOX, m: 0.9, h: 0.5 }]
   },
   {
     id: 'rozciaganie-pacha', ph: 1, name: 'Rozciąganie pod pachą', dose: '3 × 20–30 s', load: 'Do lekkiego ciągnięcia', view: 'Widok z góry',
@@ -700,9 +732,9 @@ const EX = [
   // ---------------- FAZA 2 ----------------
   {
     id: 'lopatkowe-podparte', ph: 2, name: 'Podciąganie łopatkowe z podparciem nóg', dose: '3 × 8–10', arms: '32 → 45',
-    cues: ['Łokcie proste przez cały ruch', 'Łopatki w dół, potem powoli w górę'],
+    cues: ['Waga na krześle pod drążkiem, stopy na wadze', 'Łokcie proste przez cały ruch', 'Łopatki w dół, potem powoli w górę'],
     cam: { az: 25, el: 8 },
-    props: [...HS_PROPS, { t: 'arrow', at: 'lS', off: [0, 6, -9], dir: [0, -1, 0], len: 12 }, { t: 'glow', at: 'lArm' }],
+    props: [...DOOR, ...CHAIR_SC, { t: 'arrow', at: 'lS', off: [0, 6, -9], dir: [0, -1, 0], len: 12 }, { t: 'glow', at: 'lArm' }],
     seq: [{ p: HS_P, h: 0.4 }, { p: HS_A, m: 0.8, h: 0.5, eff: 1, glow: 1 }, { p: HS_P, m: 1.0, h: 0.3 }]
   },
   {
@@ -771,10 +803,10 @@ const EX = [
   },
   // ---------------- FAZA 3 ----------------
   {
-    id: 'kolka-z-nogami', ph: 3, name: 'Podciąganie na kółkach z pomocą nóg', dose: '3 × 8–10', arms: '30 → 50',
-    cues: ['Kółka na wysokości brody, stopy na wadze pod nimi', 'Najpierw łopatki w dół, potem łokcie do żeber', 'Nogi tylko pomagają; w dół powoli, ok. 3 s'],
+    id: 'kolka-z-nogami', ph: 3, name: 'Podciąganie na drążku z pomocą nóg', dose: '3 × 8–10', arms: '30 → 50',
+    cues: ['Waga na podwyższeniu ok. 65–70 cm pod drążkiem: stojąc prosto, masz brodę nad drążkiem', 'Najpierw łopatki w dół, potem łokcie do żeber', 'Nogi pomagają do samej góry; w dół powoli, ok. 3 s'],
     cam: { az: 30, el: 8 },
-    props: [{ t: 'scale', c: [0, 2.5, 8], h: [17, 2.5, 14] }, { t: 'rings', x: 21, y: 150, z: 4, vis: 45 }, { t: 'arrow', at: 'lE', off: [7, -3, 0], dir: [0, -1, 0], len: 14 }, { t: 'glow', at: 'lLat' }],
+    props: [...DOOR, ...PLAT_SC, { t: 'arrow', at: 'lE', off: [7, -3, 0], dir: [0, -1, 0], len: 14 }, { t: 'glow', at: 'lLat' }],
     seq: [
       { p: RP_B, h: 0.45 },
       { p: RP_S, m: 0.45, h: 0.15 },
@@ -849,49 +881,37 @@ const EX = [
     id: 'zwis-aktywny', ph: 4, name: 'Pełny aktywny zwis', dose: '5 × 10 → 30 s', load: 'Masa ciała',
     cues: ['Wejdź ze skrzynki, nie skacz', 'Łopatki w dół przez cały zwis', 'Coś przeskoczy? Przerwij.'],
     cam: { az: 25, el: 8 },
-    props: [...HB_PROPS(true), { t: 'arrow', at: 'lS', off: [0, 6, -9], dir: [0, -1, 0], len: 11 }, { t: 'glow', at: 'lArm' }],
-    seq: [{ p: ONBOX, h: 0.8 }, { p: HB(124, [-3, -1], { x: 9, y: 39, z: 3 }), m: 0.9, h: 2.5, eff: 1, glow: 1, badge: 'TRZYMAJ' }, { p: ONBOX, m: 0.9, h: 0.5 }]
+    props: [...DOOR, B_BOX, { t: 'arrow', at: 'lS', off: [0, 6, -9], dir: [0, -1, 0], len: 11 }, { t: 'glow', at: 'lArm' }],
+    seq: [{ p: D_BOX, h: 0.8 }, { p: D_ACT, m: 0.9, h: 2.5, eff: 1, glow: 1, badge: 'TRZYMAJ' }, { p: D_BOX, m: 0.9, h: 0.5 }]
   },
   {
     id: 'lopatkowe-pelne', ph: 4, name: 'Pełne podciąganie łopatkowe', dose: '3 × 6–8', load: 'Masa ciała',
     cues: ['Łokcie proste', 'Ciało idzie w górę tylko dzięki łopatkom', 'Powoli w dół'],
     cam: { az: 25, el: 8 },
-    props: [...HB_PROPS(false), { t: 'arrow', at: 'lS', off: [0, 6, -9], dir: [0, -1, 0], len: 11 }, { t: 'glow', at: 'lArm' }],
-    seq: [{ p: HB(115, [6, 1], { x: 9, y: 31, z: 5 }), h: 0.4 }, { p: HB(124, [-3, -1], { x: 9, y: 40, z: 4 }), m: 0.8, h: 0.5, eff: 1, glow: 1 }, { p: HB(115, [6, 1], { x: 9, y: 31, z: 5 }), m: 1.0, h: 0.3 }]
+    props: [...DOOR, { t: 'arrow', at: 'lS', off: [0, 6, -9], dir: [0, -1, 0], len: 11 }, { t: 'glow', at: 'lArm' }],
+    seq: [{ p: D_PAS, h: 0.4 }, { p: D_ACT, m: 0.8, h: 0.5, eff: 1, glow: 1 }, { p: D_PAS, m: 1.0, h: 0.3 }]
   },
   {
     id: 'negatywy', ph: 4, name: 'Negatywy', dose: '3 × 3–5', load: 'Opuszczanie 3–5 s',
     cues: ['Wejdź na górę ze skrzynki', 'Opuszczaj się powoli do zwisu', 'Wróć na skrzynkę, nie podciągaj się'],
     cam: { az: 25, el: 8 },
-    props: [{ t: 'rings', x: 28, y: 230, z: 0, vis: 26 }, { t: 'box', c: [0, 20, -34], h: [22, 20, 13] }],
-    seq: [
-      { p: HB(170, [-2, -2], { x: 9, y: 100, z: -22 }, [0, -0.2, 1], [0.6, -0.6, 0.5], [0.1, -0.6, -0.8]), h: 0.6 },
-      { p: HB(124, [-3, -1], { x: 9, y: 50, z: -12 }, [0, -0.2, 1], [0.6, -0.6, 0.5], [0.1, -0.6, -0.8]), m: 4.0, h: 0.6, mbadge: 'OPUSZCZAJ 3–5 s', glow: 1 },
-      { p: HB(170, [-2, -2], { x: 9, y: 100, z: -22 }, [0, -0.2, 1], [0.6, -0.6, 0.5], [0.1, -0.6, -0.8]), m: 0.7, h: 0.1, cut: true }
-    ],
-    props2: null, rep: 1
+    props: [...DOOR, B_BOX, { t: 'glow', at: 'lLat' }],
+    seq: negSeq(BG([0, 152, 0], [-2, -2], ON(28), ON(-28)), BG([0, 105, 0], [-3, -1], ON(28), ON(-28)), 4.0, 'OPUSZCZAJ 3–5 s'),
+    rep: 1
   },
   {
     id: 'podciaganie-guma', ph: 4, name: 'Podciąganie z pomocą gumy', dose: '3 × 5', load: 'Guma, z którą 5 powt. przy bólu 0–2',
-    cues: ['Guma zaczepiona o pasy kółek, kolano w pętli', 'Najpierw łopatki w dół', 'Broda nad kółka'],
+    cues: ['Guma przewieszona przez drążek, kolano w pętli', 'Najpierw łopatki w dół', 'Broda nad drążek'],
     cam: { az: 25, el: 8 },
-    props: [{ t: 'rings', x: 28, y: 230, z: 0, vis: 26 }, { t: 'band', a: [-28, 242, 0], b: 'rK' }, { t: 'band', a: [28, 242, 0], b: 'rK' }, { t: 'glow', at: 'lLat' }],
-    seq: [
-      { p: HB(124, [-3, -1], { x: 9, y: 64, z: -30 }, [0, -0.3, 1], [0.6, -0.6, 0.5], [0.1, -0.6, -0.8]), h: 0.4 },
-      { p: HB(170, [-2, -2], { x: 9, y: 110, z: -30 }, [0, -0.3, 1], [0.6, -0.6, 0.5], [0.1, -0.6, -0.8]), m: 1.1, h: 0.3, glow: 1 },
-      { p: HB(124, [-3, -1], { x: 9, y: 64, z: -30 }, [0, -0.3, 1], [0.6, -0.6, 0.5], [0.1, -0.6, -0.8]), m: 1.4, h: 0.3 }
-    ]
+    props: [...DOOR, { t: 'band', a: [-6, DBY, 0], b: 'rK' }, { t: 'band', a: [6, DBY, 0], b: 'rK' }, { t: 'glow', at: 'lLat' }],
+    seq: pullSeq(26, [1, -0.5, 0.3])
   },
   {
     id: 'podciaganie', ph: 4, name: 'Pełne podciąganie', dose: '3 × 3–5 → więcej', load: '+1–2 powt. na serię tygodniowo',
-    cues: ['Najpierw łopatki w dół', 'Broda nad kółka', 'Daleko od upadku mięśniowego'],
+    cues: ['Najpierw łopatki w dół', 'Broda nad drążek', 'Daleko od upadku mięśniowego'],
     cam: { az: 25, el: 8 },
-    props: [{ t: 'rings', x: 28, y: 230, z: 0, vis: 26 }, { t: 'glow', at: 'lLat' }],
-    seq: [
-      { p: HB(124, [-3, -1], { x: 9, y: 40, z: 6 }, [0, 0, 1], [0.6, -0.6, 0.5]), h: 0.4 },
-      { p: HB(170, [-2, -2], { x: 9, y: 86, z: 6 }, [0, 0, 1], [0.6, -0.6, 0.5]), m: 1.1, h: 0.3, glow: 1 },
-      { p: HB(124, [-3, -1], { x: 9, y: 40, z: 6 }, [0, 0, 1], [0.6, -0.6, 0.5]), m: 1.4, h: 0.3 }
-    ]
+    props: [...DOOR, { t: 'glow', at: 'lLat' }],
+    seq: pullSeq(30, [1, -0.5, 0.3])
   }
 ];
 
@@ -899,7 +919,6 @@ const EX = [
 // RUCHY Z BLOKÓW TRENINGOWYCH (palce, siła, core, rozciąganie)
 // Nazwy, wskazówki i rodzaj nadaje katalog w blocks.js; tu są dawka do karty atlasu, kamera, rekwizyty i pozy.
 // =====================================================================
-const flip = o => ({ a: mirror(o.a), b: mirror(o.b) });
 const limbs = (l) => ({ lA: l, rA: flip(l) });
 // chwytotablica: listwa na wysokości 215 cm, dłonie na szerokość barków, stopy na krześle
 const HGY = 215;
@@ -1104,30 +1123,6 @@ MOVES.push(
   { id: 'bieg-szybko', dose: 'Według bloku', load: 'Mocno, ale równo', cam: { az: 12, el: 8 }, path: false, seq: runCycle(1.15, 1), rep: 0 },
   { id: 'marsz', dose: 'Według bloku', load: 'Spokojny oddech', cam: { az: 12, el: 8 }, path: false, seq: walk({}), rep: 0 }
 );
-// ---------- drążek w futrynie (drążek na 212 cm) ----------
-const DBY = 212;
-const DOOR = [
-  { t: 'box', c: [52, 107, -6], h: [4, 107, 8], k: 'wall' }, { t: 'box', c: [-52, 107, -6], h: [4, 107, 8], k: 'wall' },
-  { t: 'box', c: [0, 218, -6], h: [56, 4, 8], k: 'wall' },
-  { t: 'bar', a: [-48, DBY, 0], b: [48, DBY, 0] }
-];
-const KNEES_BACK = { l: { a: [0.03, -1, 0.08], b: [0.02, -0.35, -0.94] }, f: [0.1, -0.6, -0.8] };
-// zwis: wysokość bioder, łopatki, nogi (l: lewa noga, prawa lustrzanie), rozstaw dłoni, kierunek łokci, pochylenie
-const DB = (rootY, sc, legs, hx, armPole, pitch, rootZ) => {
-  const ap = armPole || [1, 0, 0.2];
-  return P({
-    root: [0, rootY, rootZ || 0], pitch: pitch || 0, scap: { l: sc, r: sc }, head: [0, 1, 0.08],
-    lA: { ik: [hx || 24, DBY, 0], pole: ap }, rA: { ik: [-(hx || 24), DBY, 0], pole: [-ap[0], ap[1], ap[2]] },
-    lL: legs.l, rL: legs.l.ik ? { ik: mirror(legs.l.ik), pole: mirror(legs.l.pole) } : flip(legs.l), lF: legs.f, rF: mirror(legs.f)
-  });
-};
-const D_PAS = DB(97, [6, 1], KNEES_BACK), D_ACT = DB(105, [-3, -1], KNEES_BACK);
-const pullSeq = (hx, pole) => [
-  { p: DB(105, [-3, -1], KNEES_BACK, hx, pole), h: 0.4 },
-  { p: DB(152, [-2, -2], KNEES_BACK, hx, pole), m: 1.1, h: 0.3, glow: 1 },
-  { p: DB(105, [-3, -1], KNEES_BACK, hx, pole), m: 1.4, h: 0.3 }
-];
-
 // ---------- HIIT i trening więzienny ----------
 const SQ = (rootY, rootZ, pitch, arms) => P({
   root: [0, rootY, rootZ], pitch, head: [0, 1, 0.3],
@@ -1183,9 +1178,9 @@ MOVES.push(
     cam: { az: 25, el: 8 },
     props: [...DOOR, { t: 'box', c: [0, 22, -34], h: [20, 22, 15] }],
     seq: [
-      { p: DB(97, [6, 1], { l: { ik: [10, 44, -30], pole: [0.1, 0, 1] }, f: [0.15, 0, 1] }, 24, null, 0, -6), h: 0.8 },
+      { p: D_BOX, h: 0.8 },
       { p: D_PAS, m: 0.9, h: 2.6, badge: 'TRZYMAJ' },
-      { p: DB(97, [6, 1], { l: { ik: [10, 44, -30], pole: [0.1, 0, 1] }, f: [0.15, 0, 1] }, 24, null, 0, -6), m: 0.9, h: 0.5 }
+      { p: D_BOX, m: 0.9, h: 0.5 }
     ]
   },
   {
@@ -1290,36 +1285,8 @@ MOVES.push(
 );
 
 // ---------- droga do podciągania jednorącz (po rehabilitacji): drążek w futrynie (owner, 13.12.2026) ----------
-// Podciąganie na drążku, nie na kółkach; kółka zostają do pchania i core. Drążek na 212 cm (DBY), nogi ugięte w tył jak w DB.
-// BG: zwis na drążku; root = [x, y, z] (ciało idzie pod rękę, która ciągnie), lA/rA: dłoń na drążku albo na ręczniku/gumie (IK),
-// albo ręka wolna (FK). Wysokości: zwis 105, łokcie 90° 123, broda nad drążkiem 152 (jak pullSeq).
-const BG = (root, sc, lA, rA) => P({
-  root, scap: { l: sc, r: sc }, head: [0, 1, 0.08], lA, rA,
-  lL: KNEES_BACK.l, rL: flip(KNEES_BACK.l), lF: KNEES_BACK.f, rF: mirror(KNEES_BACK.f)
-});
-const ON = (x, y, pole) => ({ ik: [x, y == null ? DBY : y, 0], pole: pole || (x > 0 ? [1, -0.5, 0.3] : [-1, -0.5, 0.3]) });
-const FREE_ARM = { a: [-0.15, -0.95, 0.25], b: [0.75, 0.55, 0.3] }; // prawa ręka luźno na klatce
-const B_HANG = BG([0, 105, 0], [-3, -1], ON(26), ON(-26));
-const B_BOX = { t: 'box', c: [0, 22, -34], h: [20, 22, 15] }; // krzesło albo skrzynka za plecami: wejście na górę
-// negatyw: na górze ze skrzynki, opuszczanie do zwisu, skok cięciem z powrotem na górę
-const negSeq = (top, bottom, sec, badge) => [
-  { p: top, h: 0.6 },
-  { p: bottom, m: sec, h: 0.5, glow: 1, mbadge: badge },
-  { p: top, m: 0.7, h: 0.1, cut: true }
-];
+// Podciąganie na drążku, nie na kółkach; kółka zostają do pchania i core. Pomocnicze (BG, ON, negSeq …) są przy ćwiczeniach rehabilitacji.
 MOVES.push(
-  {
-    id: 'dr-lopatkowe', dose: '2 × 8', load: 'Masa ciała · poziom 1',
-    cam: { az: 25, el: 8 },
-    props: [...DOOR, { t: 'arrow', at: 'lS', off: [0, 6, -9], dir: [0, -1, 0], len: 11 }, { t: 'glow', at: 'lArm' }],
-    seq: [{ p: D_PAS, h: 0.4 }, { p: D_ACT, m: 0.8, h: 0.5, eff: 1, glow: 1 }, { p: D_PAS, m: 1.0, h: 0.3 }]
-  },
-  {
-    id: 'dr-negatywy', dose: '2 × 3', load: 'Opuszczanie 3–5 s · poziom 1',
-    cam: { az: 25, el: 8 }, props: [...DOOR, B_BOX, { t: 'glow', at: 'lLat' }],
-    seq: negSeq(BG([0, 152, 0], [-2, -2], ON(28), ON(-28)), BG([0, 105, 0], [-3, -1], ON(28), ON(-28)), 4.0, 'OPUSZCZAJ 3–5 s'),
-    rep: 1
-  },
   {
     id: 'podciag-zawis-gora', dose: '3 × 5 s', load: 'Masa ciała · poziom 3',
     cam: { az: 50, el: 8 }, props: [...DOOR, { t: 'glow', at: 'lLat' }],

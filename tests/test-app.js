@@ -128,7 +128,7 @@ async function open(browser, o) {
     check('4 clear: everything back, 14 category chips', (await shown()).length > 50 && (await page.locator('#tab-atlas .chips li:not([hidden])').count()) === 14);
     check('4 no weight logged: the card says how much less than your weight the scale shows', (await page.textContent('.card[data-id="kolka-z-nogami"] dd[data-arms]')) === 'Waga pod stopami: 30 → 50 kg mniej, niż ważysz');
     await page.click('[data-ex="kolka-z-nogami"]'); await page.clock.runFor(1500);
-    check('4 single exercise from the atlas opens the player', (await page.textContent('#pl-ex')) === 'Ćwiczenie z atlasu' && /Podciąganie na kółkach/.test(await page.textContent('#pl-name')));
+    check('4 single exercise from the atlas opens the player', (await page.textContent('#pl-ex')) === 'Ćwiczenie z atlasu' && /Podciąganie na drążku z pomocą nóg/.test(await page.textContent('#pl-name')));
     await page.screenshot({ path: OUT + 'v2-30-single.png' });
     await page.click('[data-pl="exit"]'); await page.click('[data-pl="quit"]'); await page.clock.runFor(200);
     check('4 back on the Atlas page, nothing logged', (await page.isVisible('#tab-atlas')) && (await page.getAttribute('#tb-wiecej', 'aria-selected')) === 'true' && (await page.evaluate(() => localStorage.getItem('treningownia-v1'))) === null);

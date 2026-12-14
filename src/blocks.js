@@ -72,9 +72,8 @@ const CAT_LIST = [
   ['dr-nogi', 'Unoszenie prostych nóg w zwisie', 'sila', ['Łopatki w dół, ręce proste', 'Proste nogi do poziomu albo wyżej', 'W dół powoli, bez bujania']],
   ['dr-podciaganie', 'Podciąganie nachwytem', 'sila', ['Chwyt nachwytem, trochę szerzej niż barki', 'Najpierw łopatki w dół, potem broda nad drążek', 'Powoli w dół do prostych rąk']],
   ['dr-podchwyt', 'Podciąganie podchwytem', 'sila', ['Chwyt podchwytem, na szerokość barków', 'Łokcie blisko tułowia, broda nad drążek', 'Powoli w dół do prostych rąk']],
-  ['dr-lopatkowe', 'Podciąganie łopatkowe na drążku', 'sila', ['Zwis na prostych rękach, chwyt na szerokość barków', 'Ciało w górę tylko dzięki łopatkom, łokcie proste', 'Powoli w dół do luźnego zwisu']],
-  ['dr-negatywy', 'Negatywy na drążku', 'sila', ['Na górę ze skrzynki albo krzesła: broda nad drążkiem', 'Opuszczaj się powoli, 3–5 s, do prostych rąk', 'Wróć na skrzynkę, nie podciągaj się']],
-  // droga do podciągania jednorącz: drążek w futrynie, po rehabilitacji (owner, 13.12.2026: podciąganie na drążku, kółka do pchania i core)
+  // droga do podciągania jednorącz: drążek w futrynie, po rehabilitacji (owner, 13.12.2026: podciąganie na drążku, kółka do pchania i core);
+  // pełne podciąganie, negatywy i łopatkowe są w atlasie rehabilitacji (faza 4, też na drążku), podchwyt w drążku
   ['podciag-zawis-gora', 'Zawis z brodą nad drążkiem', 'sila', ['Na górę ze skrzynki albo podciągnij się', 'Broda nad drążkiem, łokcie przy tułowiu, łopatki w dół', 'Zejdź powoli, bez opadania']],
   ['podciag-zawis-90', 'Zawis z łokciami pod kątem prostym', 'sila', ['Podciągnij się do połowy: łokcie 90°', 'Barki w dół, z dala od uszu', 'Trzymaj bez bujania, potem powoli w dół']],
   ['podciag-lucznik', 'Podciąganie łucznicze', 'sila', ['Chwyt szeroko, przy samej futrynie, ręce proste', 'Ciągnie lewa, prawa prostuje się wzdłuż drążka; potem odwrotnie', 'Broda nad drążek przy ręce, która ciągnie; w dół powoli']],
@@ -177,12 +176,12 @@ const BUILTIN = [
       R('dr-podchwyt', 3, '3–5', 150, 'Łokcie blisko tułowia'), R('dr-nogi', 3, '5', 90, 'Bez bujania')] },
   // Droga do podciągania jednorącz (owner, 13.12.2026): 7 poziomów na drążku w futrynie, wszystkie po rehabilitacji (path = poziom, PULL niżej).
   { id: 'podciag-p1', name: 'Podciąganie 1: podstawa', kind: 'timed', t: 'sila', min: 30, gap: 60, afterRehab: true, path: 1, note: 'Poziom 1 z 7. Daleko od upadku mięśniowego, łopatki w dół przed każdym powtórzeniem.',
-    items: [T('rozgrzewka', 120, 'Luźno, w zakresie bez bólu'), R('dr-lopatkowe', 2, '8', 60, 'Ręce proste, ruch tylko łopatkami'), R('dr-podciaganie', 5, '3–5', 150, 'Daleko od upadku mięśniowego'),
-      R('dr-negatywy', 2, '3', 120, 'Opuszczanie 3–5 s')] },
+    items: [T('rozgrzewka', 120, 'Luźno, w zakresie bez bólu'), R('lopatkowe-pelne', 2, '8', 60, 'Ręce proste, ruch tylko łopatkami'), R('podciaganie', 5, '3–5', 150, 'Daleko od upadku mięśniowego'),
+      R('negatywy', 2, '3', 120, 'Opuszczanie 3–5 s')] },
   { id: 'podciag-p2', name: 'Podciąganie 2: objętość', kind: 'timed', t: 'sila', min: 30, gap: 60, afterRehab: true, path: 2, note: 'Poziom 2 z 7. Więcej powtórzeń, nadal daleko od upadku mięśniowego.',
-    items: [T('rozgrzewka', 120, 'Luźno, w zakresie bez bólu'), R('dr-podciaganie', 5, '5–8', 150, 'Łopatki w dół przed każdym powtórzeniem'), R('dr-podchwyt', 2, '5–8', 120, 'Łokcie blisko tułowia')] },
+    items: [T('rozgrzewka', 120, 'Luźno, w zakresie bez bólu'), R('podciaganie', 5, '5–8', 150, 'Łopatki w dół przed każdym powtórzeniem'), R('dr-podchwyt', 2, '5–8', 120, 'Łokcie blisko tułowia')] },
   { id: 'podciag-p3', name: 'Podciąganie 3: siła', kind: 'timed', t: 'sila', min: 35, gap: 60, afterRehab: true, path: 3, note: 'Poziom 3 z 7. Dużo powtórzeń i zawisy: góra i łokcie 90°.',
-    items: [T('rozgrzewka', 120, 'Luźno, w zakresie bez bólu'), R('dr-podciaganie', 4, '8–12', 180, 'Ostatnie powtórzenie ma być jeszcze czyste'), H('podciag-zawis-gora', 3, 5, 90, 'Broda nad drążkiem'),
+    items: [T('rozgrzewka', 120, 'Luźno, w zakresie bez bólu'), R('podciaganie', 4, '8–12', 180, 'Ostatnie powtórzenie ma być jeszcze czyste'), H('podciag-zawis-gora', 3, 5, 90, 'Broda nad drążkiem'),
       H('podciag-zawis-90', 3, 5, 90, 'Łokcie 90°')] },
   { id: 'podciag-p4', name: 'Podciąganie 4: łucznik', kind: 'timed', t: 'sila', min: 30, gap: 60, afterRehab: true, path: 4, note: 'Poziom 4 z 7. Jedna ręka ciągnie, druga prosta w bok. Ból barku od 3/10: przerwij.',
     items: [T('rozgrzewka', 120, 'Luźno, w zakresie bez bólu'), Object.assign(R('podciag-lucznik', 4, '3–5', 180, 'Prosta ręka tylko pomaga'), { side: ONE_HAND })] },
@@ -764,9 +763,9 @@ function weightStep(b, xs) {
 // budowania i gdy zwiększenia nie są wstrzymane. Poziomy 4–7 (jedna ręka): przyjęcie wymaga drugiego potwierdzenia, a ból barku
 // od 3 w ostatnim treningu wstrzymuje drogę. Ból barku od 4 w ostatnim treningu: propozycja poziomu niżej (zawsze).
 const PULL = [
-  { lv: 1, id: 'podciag-p1', name: 'Podstawa', main: 'dr-podciaganie' },
-  { lv: 2, id: 'podciag-p2', name: 'Objętość', main: 'dr-podciaganie' },
-  { lv: 3, id: 'podciag-p3', name: 'Siła', main: 'dr-podciaganie' },
+  { lv: 1, id: 'podciag-p1', name: 'Podstawa', main: 'podciaganie' },
+  { lv: 2, id: 'podciag-p2', name: 'Objętość', main: 'podciaganie' },
+  { lv: 3, id: 'podciag-p3', name: 'Siła', main: 'podciaganie' },
   { lv: 4, id: 'podciag-p4', name: 'Łucznik', main: 'podciag-lucznik' },
   { lv: 5, id: 'podciag-p5', name: 'Nierówne', main: 'podciag-nierowne' },
   { lv: 6, id: 'podciag-p6', name: 'Jednorącz z pomocą', main: 'podciag-1r-guma' },

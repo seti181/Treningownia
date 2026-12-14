@@ -30,7 +30,7 @@ const PH = [
   { ph: 1, id: 'faza-1', tape: 'F1', chip: 'Izometria', name: 'Faza 1 · Izometria', meta: 'Codziennie, 2× dziennie, co najmniej 6 h przerwy · ok. 7 dni treningowych', c: '--p1' },
   { ph: 2, id: 'faza-2', tape: 'F2', chip: 'Siła w ruchu', name: 'Faza 2 · Siła w ruchu', meta: '3× w tygodniu, z dniem przerwy, lekkie dni pomiędzy · ok. 3 tygodnie', c: '--p2' },
   { ph: 3, id: 'faza-3', tape: 'F3', chip: 'Cięższe ciągnięcie', name: 'Faza 3 · Cięższe ciągnięcie i praca nad głową', meta: '3× w tygodniu · ok. 3 tygodnie', c: '--p3' },
-  { ph: 4, id: 'faza-4', tape: 'F4', chip: 'Podciąganie', name: 'Faza 4 · Powrót do podciągania', meta: 'Drabinka zwisów na kółkach 2× w tygodniu · szczebel wyżej po 2 sesjach bez bólu · ok. 3 tygodnie', c: '--p4' },
+  { ph: 4, id: 'faza-4', tape: 'F4', chip: 'Podciąganie', name: 'Faza 4 · Powrót do podciągania', meta: 'Drabinka zwisów na drążku 2× w tygodniu · szczebel wyżej po 2 sesjach bez bólu · ok. 3 tygodnie', c: '--p4' },
   { ph: 'lydka', id: 'ruchy-lydka', tape: 'Ł', chip: 'Łydka', name: 'Łydka · rehabilitacja', meta: 'Wspięcia na palce od dwóch nóg do jednej, potem ciężar i podskoki · wtorek, czwartek, sobota', c: '--calf' }
 ];
 
@@ -91,7 +91,7 @@ const BLOCKSJS = require(path.join(SRC, 'blocks.js'));
 const CORE = ['kolka-deska', 'kolka-kolana', 'deska', 'deska-bok', 'hollow', 'dead-bug'];
 const HIIT = ['pajacyk', 'przysiad', 'wykrok', 'wspinaczka', 'skip-a', 'burpee'];
 const BAR = m => /^dr-/.test(m.id);
-// droga do podciągania jednorącz (drążek w futrynie, po rehabilitacji); jej podciąganie, podchwyt, łopatkowe i negatywy są w Drążku
+// droga do podciągania jednorącz (drążek w futrynie, po rehabilitacji); jej podciąganie, łopatkowe i negatywy są w fazie 4, podchwyt w Drążku
 const PULL = m => /^(podciag|negatyw)-/.test(m.id);
 const MOVE_SECS = [
   { id: 'ruchy-palce', tape: 'P', chip: 'Palce', name: 'Palce · chwytotablica', meta: 'Rozgrzewka palców i zwisy na listwie', c: '--p3', has: m => m.t === 'palce' },

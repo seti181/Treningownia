@@ -11,7 +11,7 @@ const entry = (b, name, at, x) => Object.assign({ b, t: 'sila', kind: 'timed', n
 const base = { v: 3, epoch: 0, start: '2026-11-01', phase: 2, phaseStart: '2026-11-25', updated: 10 };
 const after = (o) => Object.assign({}, base, { phase: 5, phaseStart: '2026-12-01', rehabDone: '2026-12-01', rehabDoneAt: 1 }, o);
 const P1 = 'Podciąganie 1: podstawa', P3 = 'Podciąganie 3: siła', P4 = 'Podciąganie 4: łucznik';
-const pull = n => ({ reps: [{ ex: 'dr-podciaganie', n }] });
+const pull = n => ({ reps: [{ ex: 'podciaganie', n }] });
 const seedUp = after({ blog: {
   '2026-12-09': { x1: entry('podciag-p1', P1, 100, pull([5, 5, 5, 5, 5])) },
   '2026-12-11': { x2: entry('podciag-p1', P1, 200, pull([5, 5, 5, 5, 5])) } } });
@@ -56,9 +56,8 @@ const focused = (page, act) => page.evaluate(a => !!document.activeElement && do
   ok('1 rehab on: no path blocks in the library', (await page.locator('[data-act="bl-edit"][data-v^="podciag-p"]').count()) === 0);
   await page.locator('#droga').screenshot({ path: OUT + 'pull-01-zamknieta.png' });
   await go(page, 'atlas');
-  ok('1 Atlas: a "Jednorącz" category with the 7 path moves; the bar scapular pulls and negatives under Drążek', (await t('#tab-atlas .chips li[data-sec="ruchy-podciag"]')) === 'Jednorącz' && (await page.locator('#ruchy-podciag .card').count()) === 7
-    && (await page.locator('#ruchy-podciag .card[data-id="podciag-1r"]').count()) === 1 && /Drążek w futrynie/.test(await t('#ruchy-podciag .phase-meta'))
-    && (await page.locator('#ruchy-drazek .card[data-id="dr-lopatkowe"], #ruchy-drazek .card[data-id="dr-negatywy"]').count()) === 2);
+  ok('1 Atlas: a "Jednorącz" category with the 7 path moves, on the door-frame bar', (await t('#tab-atlas .chips li[data-sec="ruchy-podciag"]')) === 'Jednorącz' && (await page.locator('#ruchy-podciag .card').count()) === 7
+    && (await page.locator('#ruchy-podciag .card[data-id="podciag-1r"]').count()) === 1 && /Drążek w futrynie/.test(await t('#ruchy-podciag .phase-meta')));
   await page.locator('#ruchy-podciag .card[data-id="podciag-lucznik"]').screenshot({ path: OUT + 'pull-02-atlas-lucznik.png' });
   await o.ctx.close();
 

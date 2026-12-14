@@ -478,14 +478,17 @@ const PB = id => BL.BUILTIN.find(b => b.id === id), uHas = (s, id) => BL.allBloc
 const uNew = done => { const s = PL.defaults(MON); s.rehabDone = done ? MON : null; return s; };
 const ulog = (s, d, k, lv, data, n) => BL.logBlock(s, d, k, BL.getBlock(s, BL.PULL[lv - 1].id), Object.assign({ rpe: 6, pain: 0 }, data), at(n));
 const uprops = (s, d) => BL.proposals(s, d || '2026-11-27').filter(p => p.pull);
-const r1 = n => ({ reps: [{ ex: 'dr-podciaganie', n }] });
+const r1 = n => ({ reps: [{ ex: 'podciaganie', n }] });
 const two = (s, lv, a, b, n0) => { ulog(s, '2026-11-24', 'u' + n0, lv, a, n0); ulog(s, '2026-11-26', 'u' + (n0 + 1), lv, b || a, n0 + 1); };
 let us = uNew(false);
 check('pull path: 7 levels, all after rehab, hidden while it is on', BL.PULL.length === 7 && BL.PULL.every((L, i) => L.lv === i + 1 && PB(L.id).afterRehab && PB(L.id).path === L.lv && !uHas(us, L.id)));
-// owner, 13.12.2026: podciąganie na drążku w futrynie, kółka zostają do pchania i core
-const onBar = id => (BL.CAT[id].props || []).some(p => p.t === 'bar') && !(BL.CAT[id].props || []).some(p => p.t === 'rings');
-check('pull path: every exercise is drawn on the door-frame bar, none on rings', BL.PULL.every(L => PB(L.id).items.filter(i => i.kind !== 'time').every(i => !!BL.CAT[i.ex] && onBar(i.ex))),
-  BL.PULL.map(L => PB(L.id).items.filter(i => i.kind !== 'time' && !(BL.CAT[i.ex] && onBar(i.ex))).map(i => i.ex).join()).join(' '));
+// owner, 13–14.12.2026: podciąganie i zwisy na drążku w futrynie (droga i rehabilitacja); kółka zostają do wiosłowania, pchania i core
+const onBar = id => { const x = BL.exOf(id), p = (x && x.props) || []; return p.some(q => q.t === 'bar') && !p.some(q => q.t === 'rings'); };
+check('pull path: every exercise is drawn on the door-frame bar, none on rings', BL.PULL.every(L => PB(L.id).items.filter(i => i.kind !== 'time').every(i => onBar(i.ex))),
+  BL.PULL.map(L => PB(L.id).items.filter(i => i.kind !== 'time' && !onBar(i.ex)).map(i => i.ex).join()).join(' '));
+const rRings = A.EX.filter(e => (e.props || []).some(p => p.t === 'rings')).map(e => e.id);
+check('rehab: every hang and pull-up is on the bar; only the ring row stays on rings', rRings.join() === 'australijskie'
+  && ['zwis-podparty', 'zwis-pasywny', 'lopatkowe-podparte', 'kolka-z-nogami', 'zwis-aktywny', 'lopatkowe-pelne', 'negatywy', 'podciaganie-guma', 'podciaganie'].every(onBar), rRings.join());
 check('ring push and core work stays on rings', ['kolka-podpor', 'kolka-pompka', 'kolka-deska', 'kolka-kolana'].every(id => BL.CAT[id].props.some(p => p.t === 'rings' || p.t === 'footrings')));
 check('pull path: every level exercise is a pulling one (caught by the rehab rule) and known', BL.PULL.every(L => PB(L.id).items.filter(i => i.kind !== 'time').every(i => PULL.test(i.ex) && !!BL.exOf(i.ex))));
 check('pull path: levels 4–7 are one arm at a time (left, then right)', BL.PULL.slice(3).every(L => PB(L.id).items.filter(i => i.kind === 'reps').every(i => PL.sidesOf(i) && PL.sidesOf(i).join() === 'Lewa,Prawa')));
@@ -526,7 +529,7 @@ const ua2 = PL.progress(us, '2026-11-29');
 check('pull path: down and up again: no second +25', ua2.total === ua.total && us.pull.up['2'] === '2026-11-27' && BL.pattern(us)[5].join() === 'podciag-p2');
 // poziom 3 → 4: drugie potwierdzenie
 const u3 = uNew(true); u3.pull = { lv: 3, up: { 2: '2026-11-10', 3: '2026-11-17' }, at: at(0) };
-two(u3, 3, { reps: [{ ex: 'dr-podciaganie', n: [12, 12, 12, 12] }] }, null, 1);
+two(u3, 3, { reps: [{ ex: 'podciaganie', n: [12, 12, 12, 12] }] }, null, 1);
 uq = uprops(u3)[0];
 check('pull path: level 4 (one arm) needs a second confirmation, goal 4 × 12', uq && uq.pull.lv === 4 && uq.confirm === true && /4 × 12/.test(uq.text), uq && uq.text);
 // poziomy 4–7: ból barku od 3 wstrzymuje, od 4 propozycja poziomu niżej (także w tygodniu odciążenia i przy alarmie)
