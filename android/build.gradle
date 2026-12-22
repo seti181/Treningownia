@@ -1,0 +1,4 @@
+// Wtyczka Androida do Gradle (jedyna zależność budowania; aplikacja nie ma bibliotek poza Androidem).
+plugins {
+    id 'com.android.application' version '9.5.3' apply false
+}

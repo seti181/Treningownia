@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- tło strony w jasnym motywie (page.css, token bg) -->
+    <color name="bg">#F2F3F1</color>
+    <!-- ikona: czarne tło jak w tools/icons.js -->
+    <color name="ic_bg">#0B0C0E</color>
+</resources>

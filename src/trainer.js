@@ -18,6 +18,10 @@ const OFF = +window.__TRAINER_OFFSET || 0; // tylko do testów: przesunięcie ze
 const now = () => Date.now() + OFF;
 const today = () => PL.ymd(new Date(now()));
 const $ = id => document.getElementById(id);
+// Aplikacja na Androida (android/, docs/android.md): MainActivity daje obiekt TreningowniaAndroid, na stronie go nie ma.
+// Przez niego idą głos, wibracje, ekran włączony w treningu, zapis kopii i kolor pasków telefonu; odpowiedzi wracają przez window.__appNative.
+const NATIVE = (() => { try { return window.TreningowniaAndroid || null; } catch (e) { return null; } })();
+const APP_INFO = (() => { try { const o = NATIVE ? JSON.parse(NATIVE.info()) : null; return o && typeof o === 'object' ? { version: String(o.version || ''), android: String(o.android || '') } : null; } catch (e) { return null; } })();
 const clone = o => JSON.parse(JSON.stringify(o));
 const pad = n => (n < 10 ? '0' : '') + n;
 let reduce = false;
@@ -181,7 +185,7 @@ function renderPanel(name) {
   else if (name === 'waga') { box.innerHTML = V.weightHTML(state, t, ui, sync); mountChart(); }
   else if (name === 'plan') box.innerHTML = V.planHTML(state, t, prog, ui, sync);
   else if (name === 'ustawienia') {
-    Object.assign(ui, { sound: effMode(), theme, hasVoice: !!plVoice, cloudOn, standalone: standalone(), canShare: canShareFiles() });
+    Object.assign(ui, { sound: effMode(), theme, hasVoice: !!plVoice, cloudOn, standalone: standalone(), canShare: canShareFiles(), app: APP_INFO });
     box.innerHTML = V.settingsHTML(state, t, ui, sync);
   }
   stale[name] = false;
@@ -812,11 +816,14 @@ function saveEditor() {
 }
 
 // ---------- kopia zapasowa ----------
-const canShareFiles = () => { try { return typeof File === 'function' && !!navigator.canShare && navigator.canShare({ files: [new File(['{}'], 'k.json', { type: 'application/json' })] }); } catch (e) { return false; } };
+// W aplikacji na Androida jest tylko „Zapisz kopię”: systemowe okno zapisu ma też Dysk Google.
+const canShareFiles = () => { if (NATIVE) return false; try { return typeof File === 'function' && !!navigator.canShare && navigator.canShare({ files: [new File(['{}'], 'k.json', { type: 'application/json' })] }); } catch (e) { return false; } };
 const standalone = () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } };
 function saveBackup(share) {
   const name = S.backupName(today());
   const text = JSON.stringify(S.backup(state, now()), null, 1);
+  // Android: okno „Zapisz jako” (Pobrane, Dysk Google…); wynik wraca przez __appNative.saved. Pobieranie pliku WebView by po cichu zgubił.
+  if (NATIVE) { try { NATIVE.save(name, text); } catch (e) { toast('Nie udało się zapisać kopii.'); } return; }
   const blob = new Blob([text], { type: 'application/json' });
   if (share && canShareFiles()) {
     navigator.share({ files: [new File([blob], name, { type: 'application/json' })], title: name }).catch(() => { /* anulowane */ });
@@ -831,18 +838,21 @@ function saveBackup(share) {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   toast('Kopia zapisana: ' + name);
 }
+// Treść pliku kopii (z wyboru pliku albo od Androida po starcie od nowa) → potwierdzenie w Ustawieniach; null = pliku nie dało się odczytać.
+function takeBackup(text) {
+  if (typeof text !== 'string') { Object.assign(ui, { bk: null, bkErr: 'Nie udało się odczytać pliku.' }); renderPanel('ustawienia'); return; }
+  const res = S.readBackup(text, today());
+  // przed potwierdzeniem: ile pozycji z telefonu wczytanie by usunęło (znaczniki usunięcia w kopii)
+  if (!res.error) res.loss = S.lossOf(state, S.merge(state, res.state));
+  Object.assign(ui, res.error ? { bk: null, bkErr: res.error } : { bk: res, bkErr: '' });
+  renderPanel('ustawienia');
+  focusIn(res.error ? '[data-act="bk-pick"]' : '[data-act="bk-apply"]');
+}
 function readBackupFile(file) {
   if (!file) return;
   const r = new FileReader();
-  r.onload = () => {
-    const res = S.readBackup(String(r.result || ''), today());
-    // przed potwierdzeniem: ile pozycji z telefonu wczytanie by usunęło (znaczniki usunięcia w kopii)
-    if (!res.error) res.loss = S.lossOf(state, S.merge(state, res.state));
-    Object.assign(ui, res.error ? { bk: null, bkErr: res.error } : { bk: res, bkErr: '' });
-    renderPanel('ustawienia');
-    focusIn(res.error ? '[data-act="bk-pick"]' : '[data-act="bk-apply"]');
-  };
-  r.onerror = () => { Object.assign(ui, { bk: null, bkErr: 'Nie udało się odczytać pliku.' }); renderPanel('ustawienia'); };
+  r.onload = () => takeBackup(String(r.result || ''));
+  r.onerror = () => takeBackup(null);
   r.readAsText(file);
 }
 // ---------- formularze wagi ----------
@@ -1085,13 +1095,20 @@ document.addEventListener('click', e => {
 let ac = null, plVoice = null;
 let mode = 'voice';
 try { const m = localStorage.getItem(SKEY); if (m === 'voice' || m === 'beep' || m === 'off') mode = m; } catch (e) { /* brak */ }
-const hasSpeech = 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance === 'function';
+// Głos: w przeglądarce speechSynthesis; w aplikacji na Androida jego mowa w WebView nie działa, więc mówi Android (polski głos syntezatora).
+const hasSpeech = !NATIVE && 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance === 'function';
 function pickVoice() {
-  if (!hasSpeech) return;
-  try {
-    const vs = window.speechSynthesis.getVoices() || [];
-    plVoice = vs.find(v => /^pl([-_]|$)/i.test(v.lang) && v.localService) || vs.find(v => /^pl([-_]|$)/i.test(v.lang)) || null;
-  } catch (e) { plVoice = null; }
+  if (NATIVE) {
+    let ok = false;
+    try { ok = !!NATIVE.voice(); } catch (e) { ok = false; }
+    plVoice = ok ? { lang: 'pl-PL' } : null;
+  } else {
+    if (!hasSpeech) return;
+    try {
+      const vs = window.speechSynthesis.getVoices() || [];
+      plVoice = vs.find(v => /^pl([-_]|$)/i.test(v.lang) && v.localService) || vs.find(v => /^pl([-_]|$)/i.test(v.lang)) || null;
+    } catch (e) { plVoice = null; }
+  }
   paintSound();
   if (ui.hasVoice !== !!plVoice) { ui.hasVoice = !!plVoice; stale.ustawienia = true; if (tab === 'ustawienia' && !P.open && !typing()) renderPanel('ustawienia'); }
 }
@@ -1112,10 +1129,16 @@ let theme = 'auto';
 try { const v = localStorage.getItem(THEME_KEY); if (v === 'light' || v === 'dark') theme = v; } catch (e) { /* brak */ }
 let darkMq = null;
 try { darkMq = window.matchMedia('(prefers-color-scheme: dark)'); } catch (e) { darkMq = null; }
-const isDark = () => theme === 'dark' || (theme === 'auto' && !!(darkMq && darkMq.matches));
+// Android: zmianę trybu ciemnego w telefonie przy otwartej aplikacji podaje MainActivity (__appNative.night), bo WebView może jej nie zauważyć.
+let nativeNight = null;
+const phoneDark = () => (nativeNight != null ? nativeNight : !!(darkMq && darkMq.matches));
+const isDark = () => theme === 'dark' || (theme === 'auto' && phoneDark());
+// Paski telefonu w aplikacji na Androida: kolor tła strony, ciemne przy otwartym odtwarzaczu (zawsze ciemnym).
+function paintBars() { if (NATIVE) { try { NATIVE.bars(!pl.hidden || isDark()); } catch (e) { /* brak */ } } }
 function paintTheme() {
   const root = document.documentElement;
-  if (theme === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', theme);
+  if (theme === 'auto' && nativeNight != null) root.setAttribute('data-theme', nativeNight ? 'dark' : 'light');
+  else if (theme === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', theme);
   // pasek telefonu: przy wybranym motywie oba znaczniki dostają jego kolor, przy „jak w telefonie” wracają do swoich (data-c)
   const metas = Array.from(document.querySelectorAll('meta[name="theme-color"]'));
   const own = m => m.getAttribute('data-c') || m.getAttribute('content');
@@ -1124,6 +1147,7 @@ function paintTheme() {
   const b = $('theme-btn');
   if (b) b.setAttribute('aria-pressed', isDark() ? 'true' : 'false');
   document.querySelectorAll('input[name="motyw"]').forEach(r => { r.checked = r.value === theme; });
+  paintBars();
 }
 function setTheme(v) {
   if (['auto', 'light', 'dark'].indexOf(v) < 0) return;
@@ -1149,7 +1173,8 @@ function tone(f, d, at, g) {
   o.connect(gn); gn.connect(ac.destination);
   o.start(at); o.stop(at + d + 0.03);
 }
-function buzz(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) { /* brak */ } }
+// Android dostaje wzór jako tekst „90,70,90” (wibracja, przerwa, wibracja… jak navigator.vibrate).
+function buzz(p) { try { if (NATIVE) NATIVE.vibrate(String(p)); else if (navigator.vibrate) navigator.vibrate(p); } catch (e) { /* brak */ } }
 function beep(kind) {
   if (kind === 'go') buzz(260); else if (kind === 'stop') buzz([90, 70, 90]); else if (kind === 'done') buzz([120, 80, 120, 80, 220]);
   if (effMode() === 'off' || !ac) return;
@@ -1164,6 +1189,7 @@ function beep(kind) {
 }
 function speak(text) {
   if (effMode() !== 'voice' || !plVoice) return;
+  if (NATIVE) { try { NATIVE.speak(text, 1.05); } catch (e) { /* brak */ } return; }
   try {
     const s = window.speechSynthesis;
     s.cancel();
@@ -1189,8 +1215,11 @@ function doseWords(b) {
   const r = b.reps.replace('–', ' do ');
   return sets + ' po ' + (/m/.test(b.reps) ? r.replace(/(\d+) m\b/, '$1 metrów') : r + ' powtórzeń');
 }
+function hush() { try { if (NATIVE) NATIVE.hush(); else if (hasSpeech) window.speechSynthesis.cancel(); } catch (e) { /* brak */ } }
 let wake = null, wakeOk = null;
+// Ekran włączony w treningu: Wake Lock w przeglądarce, flaga okna w aplikacji na Androida.
 async function lockScreen() {
+  if (NATIVE) { try { NATIVE.awake(true); wakeOk = true; } catch (e) { wakeOk = false; } paintHint(); return; }
   if (wake) return;
   try {
     if (!('wakeLock' in navigator)) { wakeOk = false; return; }
@@ -1200,7 +1229,7 @@ async function lockScreen() {
   } catch (e) { wakeOk = false; wake = null; }
   paintHint();
 }
-function unlockScreen() { try { if (wake) wake.release(); } catch (e) { /* brak */ } wake = null; }
+function unlockScreen() { try { if (NATIVE) NATIVE.awake(false); else if (wake) wake.release(); } catch (e) { /* brak */ } wake = null; }
 
 // ================= odtwarzacz =================
 const el = {
@@ -1279,6 +1308,7 @@ function openPlayer(session, date, practice, btn) {
   pl.hidden = false;
   document.body.classList.add('in-player');
   setInert(true);
+  paintBars();
   lockScreen();
   enterStep(0, 0);
   paintHint();
@@ -1292,8 +1322,9 @@ function closePlayer() {
   pl.hidden = true;
   document.body.classList.remove('in-player');
   setInert(false);
+  paintBars();
   unlockScreen();
-  try { if (hasSpeech) window.speechSynthesis.cancel(); } catch (e) { /* brak */ }
+  hush();
   renderAll();
   let b = P.returnFocus && document.contains(P.returnFocus) ? P.returnFocus : null;
   if (!b && !P.single && !P.session.blockKey) b = panels.dzis.querySelector('[data-act="start"][data-s="' + (P.session && P.session.id) + '"]');
@@ -1868,14 +1899,18 @@ function paintSound() {
   el.sound.dataset.mode = m;
   el.sound.setAttribute('aria-label', 'Dźwięk: ' + (m === 'voice' ? 'sygnały i głos' : m === 'beep' ? 'tylko sygnały' : 'wyciszony') + '. Zmień');
 }
+// Escape i przycisk Wstecz w telefonie: zamyka pytanie o przerwanie, zamyka zakończony trening albo pyta, czy przerwać.
+function playerEscape() {
+  if (!el.sheet.hidden) closeSheet();
+  else if (P.finished) { flushNote(); closePlayer(); }
+  else openSheet();
+}
 document.addEventListener('keydown', e => {
   if (!P.open) return;
   const tag = (e.target && e.target.tagName) || '';
   if (e.key === 'Escape') {
     e.preventDefault();
-    if (!el.sheet.hidden) closeSheet();
-    else if (P.finished) { flushNote(); closePlayer(); }
-    else openSheet();
+    playerEscape();
     return;
   }
   if (P.finished || !el.sheet.hidden || tag === 'INPUT') return;
@@ -1909,8 +1944,33 @@ setInterval(() => {
   if (!document.hidden && Date.now() - lastSync > 5 * 60000) syncSoon(0);
 }, 60000);
 
+// ================= aplikacja na Androida =================
+// Przycisk Wstecz w telefonie: okno awansu, odtwarzacz (jak Escape), przycisk „wstecz” podstrony, inna zakładka → Dziś.
+// false = nie ma czego cofnąć: MainActivity chowa aplikację (jak ekran główny), stan strony zostaje.
+function androidBack() {
+  const lv = $('lvup');
+  if (lv && !lv.hidden) { closeLevelUp(); return true; }
+  if (P.open) { playerEscape(); return true; }
+  const box = $('tab-' + tab), b = box && box.querySelector('.back-btn');
+  if (b) { b.click(); return true; }
+  if (tab !== 'dzis') { showTab('dzis'); return true; }
+  return false;
+}
+if (NATIVE) {
+  // Odpowiedzi z MainActivity (evaluateJavascript); tylko proste wartości: true/false/null i tekst.
+  window.__appNative = Object.freeze({
+    back: androidBack,
+    voice: () => pickVoice(),
+    saved: (ok, name) => { if (ok === true) toast('Kopia zapisana: ' + String(name || '')); else if (ok === false) toast('Nie udało się zapisać kopii.'); },
+    // Wczytaj kopię, gdy Android zamknął aplikację przy otwartym oknie plików: treść pliku przychodzi po starcie od nowa
+    opened: text => { showTab('ustawienia'); takeBackup(typeof text === 'string' ? text : null); },
+    night: v => { nativeNight = !!v; paintTheme(); }
+  });
+}
+
 // ================= start =================
 paintSound();
+if (NATIVE) pickVoice(); // głos Androida może się zgłosić później: __appNative.voice
 if (hasSpeech) {
   pickVoice();
   try { window.speechSynthesis.addEventListener('voiceschanged', pickVoice); } catch (e) { window.speechSynthesis.onvoiceschanged = pickVoice; }
@@ -1923,8 +1983,10 @@ else if (h0 === 'bloki-ruchy') { showTab('atlas', { scroll: false }); scrollToEl
 else showTab('dzis', { scroll: false });
 setSync(syncMode);
 syncNow();
-// Praca bez sieci (PWA): tylko na https i localhost, nigdy z pliku.
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))) {
+// Android: strona gotowa, MainActivity wysyła odpowiedzi, które czekały (np. zapis lub plik kopii sprzed startu od nowa)
+if (NATIVE) { try { NATIVE.ready(); } catch (e) { /* brak */ } }
+// Praca bez sieci (PWA): tylko na https i localhost, nigdy z pliku. Aplikacja na Androida ma wszystko w APK, więc bez service workera.
+if (!NATIVE && 'serviceWorker' in navigator && (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))) {
   window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* brak */ }); });
 }
 })();

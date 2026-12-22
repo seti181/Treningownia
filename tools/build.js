@@ -3,6 +3,9 @@
 //   manifest.webmanifest  instalacja na telefonie
 //   sw.js                 praca bez sieci
 //   icons/                ikony z src/icons (rysuje je tools/icons.js)
+// i do dist/android/www (aplikacja na Androida, z niej tools/android.js robi APK; docs/android.md):
+//   index.html            ta sama strona, krój Archivo z plików obok, bez manifestu i service workera
+//   fonts/                Archivo (woff2) i jego licencja z src/fonts
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -198,36 +201,40 @@ const scriptBodies = SCRIPTS.map(f => '\n' + read(f) + '\n');
 const THEME_JS = "try{var t=localStorage.getItem('treningownia-motyw');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);" +
   "document.querySelectorAll('meta[name=theme-color]').forEach(function(m){m.setAttribute('content',t==='dark'?'" + DARK_BG + "':'" + LIGHT_BG + "')})}}catch(e){}";
 const sha = s => "'sha256-" + crypto.createHash('sha256').update(s, 'utf8').digest('base64') + "'";
-const CSP = [
+// app = aplikacja na Androida: krój z plików w APK (font-src 'self'), bez Google Fonts, manifestu i service workera.
+const cspFor = app => [
   "default-src 'none'",
-  'script-src ' + scriptBodies.concat(THEME_JS).map(sha).join(' ') + " 'unsafe-hashes' " + sha(FONT_ONLOAD),
-  "style-src 'unsafe-inline' https://fonts.googleapis.com",
-  'font-src https://fonts.gstatic.com',
+  'script-src ' + scriptBodies.concat(THEME_JS).map(sha).join(' ') + (app ? '' : " 'unsafe-hashes' " + sha(FONT_ONLOAD)),
+  app ? "style-src 'unsafe-inline'" : "style-src 'unsafe-inline' https://fonts.googleapis.com",
+  app ? "font-src 'self'" : 'font-src https://fonts.gstatic.com',
   "img-src 'self'",
-  "manifest-src 'self'",
-  "worker-src 'self'",
+  app ? '' : "manifest-src 'self'",
+  app ? '' : "worker-src 'self'",
   "connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com",
   "base-uri 'none'",
   "form-action 'none'"
-].join('; ');
+].filter(Boolean).join('; ');
+// Krój Archivo w APK: pliki z src/fonts (licencja OFL jedzie razem z nimi).
+const FONT_CSS = read('fonts/archivo.css');
+const FONT_FILES = fs.readdirSync(path.join(SRC, 'fonts')).filter(f => /\.woff2$/.test(f) || f === 'OFL.txt').sort();
 
-const html = `<!doctype html>
+const page = app => `<!doctype html>
 <html lang="pl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="${CSP}">
+<meta http-equiv="Content-Security-Policy" content="${cspFor(app)}">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Treningownia</title>
 <meta name="description" content="Plan treningowy, dziennik i postęp">
 <meta name="theme-color" content="${LIGHT_BG}" data-c="${LIGHT_BG}" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="${DARK_BG}" data-c="${DARK_BG}" media="(prefers-color-scheme: dark)">
 <script>${THEME_JS}</script>
-<link rel="manifest" href="manifest.webmanifest">
+${app ? '' : `<link rel="manifest" href="manifest.webmanifest">
 ${hasIcon('icon-192.png') ? '<link rel="icon" type="image/png" href="icons/icon-192.png">\n' : ''}${hasIcon('apple-touch-180.png') ? '<link rel="apple-touch-icon" href="icons/apple-touch-180.png">\n' : ''}<link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&display=swap" media="print" onload="${FONT_ONLOAD}">
-<style>
-${css}
+`}<style>
+${app ? FONT_CSS : ''}${css}
 ${playerCss}
 </style>
 </head>
@@ -295,6 +302,7 @@ ${scriptBodies.map(s => '<script>' + s + '</script>').join('\n')}
 </body>
 </html>
 `;
+const html = page(false);
 
 const WEB = path.join(DIST, 'web');
 fs.rmSync(WEB, { recursive: true, force: true });
@@ -323,3 +331,12 @@ if (/__VERSION__|__FILES__/.test(sw)) throw new Error('sw.js placeholders not re
 fs.writeFileSync(path.join(WEB, 'sw.js'), sw);
 
 console.log('dist/web/index.html', (html.length / 1024).toFixed(0) + ' KB', A.EX.length, 'exercises,', icons.length, 'icons, version', hash);
+
+// Aplikacja na Androida: strona i krój do dist/android/www; APK z tego robi tools/android.js (npm run android).
+const APPWEB = path.join(DIST, 'android', 'www');
+fs.rmSync(path.join(DIST, 'android'), { recursive: true, force: true });
+fs.mkdirSync(path.join(APPWEB, 'fonts'), { recursive: true });
+const appHtml = page(true);
+fs.writeFileSync(path.join(APPWEB, 'index.html'), appHtml);
+FONT_FILES.forEach(f => fs.copyFileSync(path.join(SRC, 'fonts', f), path.join(APPWEB, 'fonts', f)));
+console.log('dist/android/www/index.html', (appHtml.length / 1024).toFixed(0) + ' KB,', FONT_FILES.length, 'font files');

@@ -2,6 +2,19 @@
 node_modules/
 dist/
 
+# Android app (android/): Gradle and IDE output. The signing key lives outside the repository (~/.treningownia);
+# these patterns only stop a stray copy from being committed.
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+android/.kotlin/
+*.iml
+*.jks
+*.keystore
+keystore.properties
+
 # test screenshots and contact sheets
 shots/
 

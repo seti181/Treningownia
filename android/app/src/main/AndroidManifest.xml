@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- WebView i strona pod adresem https (pliki z APK); synchronizacja z kontem, gdyby ją włączyć. Aplikacja działa bez sieci. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- wibracje w odtwarzaczu -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <!-- Android 11+: syntezator mowy (głos w treningu) musi być widoczny dla aplikacji -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
+    <!-- configChanges: obrót, klawiatura czy tryb ciemny nie tworzą strony od nowa (trening trwa dalej) -->
+    <application
+        android:allowBackup="true"
+        android:enableOnBackInvokedCallback="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="Treningownia"
+        android:theme="@style/AppTheme">
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

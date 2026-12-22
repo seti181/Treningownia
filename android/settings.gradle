@@ -1,0 +1,17 @@
+// Aplikacja na Androida: ta sama strona co na GitHub Pages, w APK (docs/android.md). Budowanie: npm run android.
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = 'Treningownia'
+include ':app'

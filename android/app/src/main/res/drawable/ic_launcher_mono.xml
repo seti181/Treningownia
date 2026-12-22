@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ikona jednobarwna (Android 13+, ikony w kolorach motywu): to samo logo, system nadaje mu kolor -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="2.4167"
+        android:scaleY="2.4167"
+        android:translateX="25"
+        android:translateY="25">
+        <path
+            android:pathData="M8,2.2V8.3M16,2.2V8.3"
+            android:strokeWidth="1.5"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M3.5,13.9a4.5,4.5 0,1 0,9 0a4.5,4.5 0,1 0,-9 0M11.5,13.9a4.5,4.5 0,1 0,9 0a4.5,4.5 0,1 0,-9 0"
+            android:strokeWidth="2.3"
+            android:strokeColor="#FFFFFF" />
+    </group>
+</vector>

@@ -716,8 +716,9 @@ function settingsHTML(st, today, ui, sync) {
 <label><input type="radio" name="snd" value="voice"${snd === 'voice' ? ' checked' : ''}${ui.hasVoice ? '' : ' disabled'}><span>Sygnały i głos <small>${ui.hasVoice ? 'polski głos telefonu' : 'brak polskiego głosu na tym urządzeniu'}</small></span></label>
 <label><input type="radio" name="snd" value="beep"${snd === 'beep' ? ' checked' : ''}><span>Tylko sygnały</span></label>
 <label><input type="radio" name="snd" value="off"${snd === 'off' ? ' checked' : ''}><span>Cisza <small>wibracje zostają, jeśli telefon je ma</small></span></label></fieldset></section>`;
-  // instalacja
-  h += `<section class="card form"><h2>Aplikacja na telefonie</h2><p>${ui.standalone ? 'Aplikacja jest zainstalowana na tym urządzeniu i działa też bez sieci.'
+  // instalacja (ui.app: aplikacja na Androida z APK, docs/android.md)
+  h += `<section class="card form" id="aplikacja"><h2>Aplikacja na telefonie</h2><p>${ui.app ? 'Aplikacja na Androida, wersja ' + esc(ui.app.version || '?') + '. Cała jest w telefonie i działa bez sieci.'
+    : ui.standalone ? 'Aplikacja jest zainstalowana na tym urządzeniu i działa też bez sieci.'
     : 'Zainstaluj ją: w Chrome otwórz menu (trzy kropki) i wybierz „Zainstaluj aplikację” albo „Dodaj do ekranu głównego”. Potem otwiera się z ikony na pełnym ekranie i działa bez sieci.'}</p></section>`;
   if (!ui.acct) h += `<p class="sync">${esc(sync || '')}</p>`;
   return h;

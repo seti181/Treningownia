@@ -1,0 +1,57 @@
+// Treningownia na Androida. Strona z dist/android/www (tools/build.js) trafia do APK jako assets/www.
+// tools/android.js podaje numer wersji (-PtvCode, -PtvName) i plik z danymi klucza podpisu spoza repozytorium (-PtvKeyProps).
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace = 'io.github.seti181.treningownia'
+    compileSdk = 36
+
+    defaultConfig {
+        // Nigdy nie zmieniaj: inny identyfikator to inna aplikacja (puste dane, stara się nie zaktualizuje).
+        applicationId = 'io.github.seti181.treningownia'
+        minSdk = 26
+        targetSdk = 36
+        versionCode = (project.findProperty('tvCode') ?: '1') as int
+        versionName = (project.findProperty('tvName') ?: 'dev') as String
+    }
+
+    sourceSets {
+        main {
+            assets.srcDirs = [file('../../dist/android')]
+        }
+    }
+
+    signingConfigs {
+        release {
+            def props = project.findProperty('tvKeyProps')
+            if (props) {
+                def k = new Properties()
+                file(props).withInputStream { k.load(it) }
+                storeFile = file(k.getProperty('storeFile'))
+                storePassword = k.getProperty('storePassword')
+                keyAlias = k.getProperty('keyAlias')
+                keyPassword = k.getProperty('keyPassword')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled = false
+            if (project.findProperty('tvKeyProps')) signingConfig = signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+// Wtyczka 9.x dokłada kotlin-stdlib (2 MB w classes.dex) nawet bez kodu w Kotlinie. Aplikacja jest w Javie i nie ma bibliotek,
+// więc bez niego w klasach aplikacji; narzędzia wtyczki (lint) mają własne konfiguracje i go zachowują.
+configurations.matching { it.name.endsWith('RuntimeClasspath') || it.name.endsWith('CompileClasspath') }.configureEach {
+    exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib'
+}
