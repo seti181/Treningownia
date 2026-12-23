@@ -68,6 +68,92 @@ Items 1 to 4 are built and live (see the decision log). Item 5 was the "later an
 1. **Keep using it** (first check on 30 November 2026: all OK; 12 December 2026: the calf rehab goes well, its level stays), then tune when something comes up: points per block, challenge targets, proposal steps, and the calf rehab doses (docs/calf.md says which numbers are ours). Real phones may show things tests can't (voice, vibration, wake lock, installing).
 2. **The 5 km test** (planned for mid-December 2026, now after the calf rehab): the app proposes it after 6 logged runs, but not while the calf rehab is on. After it, strides and then tempo come as proposals (built 25 November 2026, docs/blocks.md); check the first steps with the owner once they appear.
 3. **Race plan for the half marathon** (possibly Porto, September 2027): phases counted back from race day (base, build, peak, taper), weekly long-run and volume targets, race-pace sessions.
+4. **Treinoteca, a beginner edition in European Portuguese** for a second person (asked on 23 December 2026; who it is for: CLAUDE.local.md). The plan, the answers and three releases are below; it waits for a go.
+
+## Idea: a beginner edition in European Portuguese (asked on 23 December 2026)
+
+**What the owner asked for.** The same app, with the same layout and look, built for someone else. At its core it is a workout app that tracks progress, for a beginner whose main goal is weight loss:
+
+- Sessions of at most 20 minutes at first, and not too hard. The training gets harder step by step.
+- Everything at home. It can use the rings, the door-frame pull-up bar and a 2 kg dumbbell in each hand.
+- Mostly glutes and core, mixed with whole-body fitness.
+- Cardio: marches mixed with running, for someone who can't yet run 1 km without stopping.
+- The whole app in **European Portuguese** (pt-PT, not Brazilian).
+- Installed on that person's Android phone over USB, the same way as the owner's app (docs/android.md).
+
+**Suggested approach (Claude's, to confirm):**
+
+- **One codebase, two editions.** A build option (for example `npm run android -- --edition=…`) chooses the language, the block library, the default week, the levels and which pages show. The owner's app stays exactly as it is.
+- **Kept:** the player with voice and rep counting, the animations, blocks, the editor and planner, the journal, weight tracking with its chart and goal, proposals, points, streaks, challenges, records, charts and the backup file.
+- **Left out:** both rehabs, climbing and projects, fingers and the hangboard, the pull-up path and the 1:20 running level.
+- **Android:** a second APK with its own `applicationId` and app name, so it is a separate app with its own data. The owner's app keeps its `applicationId` and `HOST`. The same signing key can sign both. Built and installed from the laptop with `npm run android:install`; the other phone needs USB debugging, plus "Install via USB" if it is a Xiaomi.
+- **Portuguese:** every UI string, exercise name and tip, the spoken cues, the counting and the day and month names. Today the strings are written in Polish inside the builders, so a dictionary per edition is needed. This is the biggest part of the job. The voice uses Android's pt-PT text-to-speech, which must be installed on that phone.
+- **Exercises:** squat, lunge, planks, dead bug, ring row, push-up variants, bar hang, marching, jogging and the stretches already exist. New ones, each with an animation:
+  - glute bridge (then single-leg, then with the dumbbell);
+  - clamshell, side-lying leg raise, donkey kick, fire hydrant, bird dog;
+  - sumo squat, dumbbell Romanian deadlift, goblet squat, a squat and a reverse lunge holding the rings, and a hip thrust against the sofa;
+  - with the band: banded bridge and clamshell, side steps, band row and pull-apart.
+- **Data:** the person's body numbers stay in that app on their phone, never in git.
+
+**Draft starting plan (Claude's, conservative, to confirm before building):**
+
+- **Week:** 4 training days, as the owner set on 23 December 2026. Two are strength days, A (glutes and core) and B (whole body, still mostly glutes and core). Two are walk-runs. They alternate, with rest days between, for example strength on Monday and Thursday and walk-runs on Tuesday and Saturday; any day can be moved in the planner. Every session takes 20 minutes or less.
+- **Strength:** 3 minutes of warm-up, then 5–6 exercises of 2 sets each: 8–12 reps, or holds of 15–20 s, with 45–60 s rest. Each set ends with 3–4 reps still in reserve.
+- **Walk-run:**
+  - Start: 3 minutes of brisk walking, then 5 × (1 min easy jog + 2 min walk), then 2 minutes of walking (about 20 minutes).
+  - The jog part grows step by step: 1:30, 2, 3 and 5 minutes, up to about 8–10 minutes in one go, which is 1 km without stopping.
+  - After that the goals are 2 km, 3 km and 5 km.
+  - An easier step is ready if the start is too hard.
+- **Progression:** proposals only, never silent, as in the owner's app. A step comes after two sessions rated easy:
+  - reps go up to the top of the range;
+  - then a third set;
+  - then a harder version (knee plank → full plank, wall push-up → ring push-up → knee push-up, bridge → single-leg bridge);
+  - and later longer sessions (20 → 25 → 30 min).
+  - The 2 kg dumbbells will soon be too light for the legs, so the legs then progress through reps, slower tempo and one leg at a time.
+
+**Measuring fitness, points and challenges (Claude's draft, to confirm):** the owner wants the points, but different challenges, and overall fitness she can measure.
+
+- **Fitness test ("Teste de forma")** every 4 weeks, in place of one strength day, 20 minutes or less:
+  - plank: the longest hold;
+  - side plank, each side;
+  - squats in 60 s;
+  - glute bridges in 60 s;
+  - push-ups at her current version, as many as she can with good form;
+  - the longest jog without stopping, then the 1 km time once she can run it.
+
+  Each result shows next to the last test, and the best ones become records.
+- **Levels:**
+  - "Forma", read from the test results;
+  - "Corrida": 1 km without stopping, then 2, 3 and 5 km.
+- **Challenges, 4 a week:**
+  - all 4 training days (+25);
+  - jog minutes: the 4-week average + 10%;
+  - weight logged on 5 of 7 days;
+  - one rotating (a plank total, or every set done).
+
+  Nothing rewards losing weight faster, and the note "losing too fast" stays.
+- **Badges:** for example, the first 1 km without stopping, the first full push-up, a 60 s plank, the first fitness test.
+- **Measurements:** waist and hips with each test, with a tape measure. Glute work adds muscle while her weight drops, so the scale alone undersells the progress.
+- **Weight goal:** she sets it in her app (the number is in CLAUDE.local.md, not in git).
+
+**Answers (owner, 23 December 2026; nothing is open now):**
+
+- Name: **Treinoteca**, the owner's pick from Claude's two proposals (*treino* + *-teca*, as in *biblioteca*; the other was *Treinaria*).
+- Injuries and conditions: answered (CLAUDE.local.md).
+- 4 training days a week.
+- Same home as the owner's equipment (bar, rings), plus her own mat, resistance band and 2 kg dumbbells.
+- Points: yes. Challenges: different ones. Fitness: something she can measure. The draft above answers these.
+- Portuguese: Claude's pt-PT is enough, no proofreading.
+- Food and diet: out of scope for now. Training, weight and measurements only.
+- Phone: a Xiaomi like the owner's. The app is built and installed exactly like the owner's: an APK over USB, no web address.
+- Days: the defaults stay (Monday, Tuesday, Thursday and Saturday).
+- Waist and hip measurements: yes, with each fitness test (a tape measure). They are a new state field, and the results show next to her weight.
+
+**Suggested releases:**
+
+1. **The edition and the APK.** The build option, the second app (Treinoteca) and the Portuguese for every screen, with the left-out pages hidden. The owner's app must look and work the same: its tests stay in Polish, and a second set runs on the pt-PT edition.
+2. **Exercises and plan.** The new exercises and animations, the library, the default week, the walk-run steps and the proposals. Install it on her phone after this release, so she can start.
+3. **Fitness test, levels, challenges and badges.**
 
 ## Open questions
 
@@ -121,3 +207,4 @@ Items 1 to 4 are built and live (see the decision log). Item 5 was the "later an
 - 2026-12-14: the owner saw the rehab's pull-ups still on rings in the Atlas and changed the decision of the day before: every hang and pull-up goes on the door-frame bar, the rehab included. Moved: the supported hang and supported scapular pulls (scale on a chair under the bar), the passive hang, the feet-assisted pull-up (the owner chose a platform of about 65–70 cm for the scale, so the legs help up to chin over the bar; on a chair the last ~20 cm would be a full pull-up, which still hurts), and the F4 ladder (active hang, scapular pulls, negatives, band-assisted and full pull-ups). Doses, scale readings, gates and pain rules unchanged; exercise ids kept. Only the ring row stays on rings (the bar is too high for rows), with the ring push and core work. The pull-up path's levels 1–3 use the rehab's scapular pulls, pull-ups and negatives again (now on the bar), so the bar copies `dr-lopatkowe` and `dr-negatywy` from the day before are gone. The rehab plan document was updated to match, with the owner's go.
 - 2026-12-22: the owner asked for the app "fully installed and run locally on the mobile itself" (nothing wrong with the web version: "just want to evolve the project"). Built as an Android app, with the owner's go: a hand-written Android project in `android/` (one activity, no Capacitor, no libraries) that serves the same page from inside the APK; what Android's web view can't do goes through a small bridge (voice with Android's Polish text-to-speech, the backup through Android's save window, screen on, vibration, bar colours, Back). The laptop got a portable Java 21 and the Android SDK command-line tools (no Android Studio, no admin rights), and a signing key outside the repository (`~/.treningownia`, to back up). Installed over USB (`npm run android:install`), because Google's 2027 developer verification doesn't cover installs from a computer. Data moves once with a backup; the app doesn't update itself; the website stays as it is.
 - 2026-12-22: security review after the move to the phone. The app itself is as safe as the website or safer: its data is in the app's private storage (on the website it shares the seti181.github.io address with every Pages site of the account), it runs only code from the APK, makes no network requests while sync is off, and asks for two permissions. The risks are in the setup: USB debugging left on, the signing key with its password in plain text, plain-text backup files, phone backups. The owner chose to do the two code fixes in the next session (In progress) and got the setup advice.
+- 2026-12-23: the owner asked for a beginner edition of the app for a second person: same layout and look, European Portuguese, home workouts of at most 20 minutes to start (glutes and core first, rings, bar, 2 kg dumbbells), and walk-runs up to 1 km without stopping. It is installed over USB on that person's Android phone. Put on the roadmap (Next 4, details in its own section); nothing is built until the owner gives a go. The owner answered every question the same day: the name is Treinoteca, 4 days a week (Monday, Tuesday, Thursday, Saturday), points with their own challenges, a fitness test every 4 weeks with waist and hip measurements, food out of scope, and Claude's pt-PT with no proofreading.
