@@ -93,8 +93,9 @@ public class MainActivity extends Activity {
         setContentView(root);
         edgeToEdge();
         paintBars();
-        // podgląd strony przez kabel (chrome://inspect na komputerze); łączyć się może tylko adb z zaufanego komputera
-        WebView.setWebContentsDebuggingEnabled(true);
+        // Podgląd strony przez kabel (chrome://inspect na komputerze) czyta i zmienia wszystkie dane, więc tylko w wersji
+        // zbudowanej z --inspect (npm run android:install -- --inspect); zwykła wersja ma go wyłączony.
+        WebView.setWebContentsDebuggingEnabled(BuildConfig.INSPECT);
         makeWeb();
         tts = new TextToSpeech(this, this::ttsReady);
         if (Build.VERSION.SDK_INT >= 33) {
@@ -434,12 +435,20 @@ public class MainActivity extends Activity {
         @Override
         public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
             Uri u = r.getUrl();
-            if ("https".equals(u.getScheme()) && HOST.equals(u.getHost())) return false;
-            // każdy inny adres (plan rehabilitacji, linki) otwiera się poza aplikacją, strona zostaje
+            String scheme = u.getScheme() == null ? "" : u.getScheme().toLowerCase(Locale.ROOT);
+            if ("https".equals(scheme) && HOST.equals(u.getHost())) return false;
+            // Inny adres https lub http (plan rehabilitacji, linki) otwiera się poza aplikacją, strona zostaje.
+            // Inne schematy (file:, content:, intent:, javascript: …) nigdzie nie idą: file:// zamknąłby aplikację błędem.
+            if (!"https".equals(scheme) && !"http".equals(scheme)) {
+                Log.w(TAG, "link pominięty, schemat: " + scheme);
+                return true;
+            }
             try {
                 startActivity(new Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE));
             } catch (ActivityNotFoundException e) {
-                Log.w(TAG, "brak aplikacji do " + u.getScheme());
+                Log.w(TAG, "brak aplikacji do linku");
+            } catch (RuntimeException e) { // na przykład SecurityException: link nie zamyka aplikacji
+                Log.w(TAG, "link nie otwarty", e);
             }
             return true;
         }

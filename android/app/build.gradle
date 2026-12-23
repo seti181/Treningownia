@@ -1,5 +1,6 @@
 // Treningownia na Androida. Strona z dist/android/www (tools/build.js) trafia do APK jako assets/www.
-// tools/android.js podaje numer wersji (-PtvCode, -PtvName) i plik z danymi klucza podpisu spoza repozytorium (-PtvKeyProps).
+// tools/android.js podaje numer wersji (-PtvCode, -PtvName) i plik z danymi klucza podpisu spoza repozytorium (-PtvKeyProps);
+// -PtvInspect=true (npm run android:install -- --inspect) włącza podgląd strony przez kabel (chrome://inspect), domyślnie wyłączony.
 plugins {
     id 'com.android.application'
 }
@@ -15,6 +16,12 @@ android {
         targetSdk = 36
         versionCode = (project.findProperty('tvCode') ?: '1') as int
         versionName = (project.findProperty('tvName') ?: 'dev') as String
+        // BuildConfig.INSPECT: podgląd strony (WebView.setWebContentsDebuggingEnabled) tylko w wersji do szukania błędów
+        buildConfigField 'boolean', 'INSPECT', project.findProperty('tvInspect') == 'true' ? 'true' : 'false'
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     sourceSets {

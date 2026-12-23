@@ -1,6 +1,8 @@
 // Aplikacja na Androida (docs/android.md): strona z tools/build.js zapakowana w APK przez Gradle (android/).
 //   npm run android            → dist/Treningownia.apk, podpisany kluczem spoza repozytorium
 //   npm run android:install    → to samo i instalacja na telefonie przez kabel USB (adb), dane w aplikacji zostają
+//   … -- --inspect             → wersja do szukania błędów: podgląd strony przez kabel (chrome://inspect) włączony;
+//                                potem zainstaluj zwykłą wersję, bo podgląd czyta i zmienia wszystkie dane
 //   npm run android:key        → raz: nowy klucz podpisu w ~/.treningownia (zrób kopię tego folderu!)
 // Szuka Javy 17+ (JAVA_HOME, ~/.jdks, Android Studio) i Android SDK (ANDROID_HOME, %LOCALAPPDATA%\Android\Sdk).
 // Gradle startuje bez demona, więc po budowaniu nic nie zostaje w tle.
@@ -68,34 +70,35 @@ function makeKey() {
 }
 
 // ---------- APK ----------
-function versionOf() {
+function versionOf(inspect) {
   const git = a => { try { return cp.execFileSync('git', a, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) { return ''; } };
   const d = new Date(), pad = n => String(n).padStart(2, '0');
   const sha = git(['rev-parse', '--short', 'HEAD']) || 'local';
   const dirty = git(['status', '--porcelain']) ? '-zm' : '';
   // versionCode musi rosnąć z każdą wersją: minuty od 1 stycznia 2026 (starczy na tysiące lat)
-  return { code: Math.floor((Date.now() - Date.UTC(2026, 0, 1)) / 60000), name: d.getFullYear() + '.' + pad(d.getMonth() + 1) + '.' + pad(d.getDate()) + '-' + sha + dirty };
+  return { code: Math.floor((Date.now() - Date.UTC(2026, 0, 1)) / 60000), name: d.getFullYear() + '.' + pad(d.getMonth() + 1) + '.' + pad(d.getDate()) + '-' + sha + dirty + (inspect ? '-inspect' : '') };
 }
-function buildApk() {
+function buildApk(inspect) {
   if (!fs.existsSync(KEYPROPS)) die('No signing key in ' + KEYDIR + '. Create it once: npm run android:key (then back up that folder).');
   const home = javaHome(), sdk = sdkHome();
   console.log('Java: ' + home + '\nAndroid SDK: ' + sdk);
   let r = cp.spawnSync(process.execPath, [path.join(ROOT, 'tools', 'build.js')], { cwd: ROOT, stdio: 'inherit' });
   if (r.status !== 0) die('Web build failed.');
   if (!fs.existsSync(path.join(ROOT, 'dist', 'android', 'www', 'index.html'))) die('dist/android/www/index.html is missing.');
-  const v = versionOf();
+  const v = versionOf(inspect);
   console.log('Building the APK, version ' + v.name + ' (' + v.code + '). The first build downloads Gradle and the Android plugin, a few minutes.');
   try { fs.rmSync(APK_OUT, { force: true }); } catch (e) { /* brak */ }
   // jak gradlew: java -jar gradle/wrapper/gradle-wrapper.jar (bez .bat, więc bez kłopotów z cudzysłowami w cmd)
   r = cp.spawnSync(javaBin(home, 'java'), ['-Xmx64m', '-Xms64m', '-Dorg.gradle.appname=gradlew', '-jar', path.join(ANDROID, 'gradle', 'wrapper', 'gradle-wrapper.jar'),
     'assembleRelease', '--no-daemon', '--console=plain', '--warning-mode=summary',
-    '-PtvCode=' + v.code, '-PtvName=' + v.name, '-PtvKeyProps=' + KEYPROPS],
+    '-PtvCode=' + v.code, '-PtvName=' + v.name, '-PtvKeyProps=' + KEYPROPS, '-PtvInspect=' + (inspect ? 'true' : 'false')],
   { cwd: ANDROID, stdio: 'inherit', env: Object.assign({}, process.env, { JAVA_HOME: home, ANDROID_HOME: sdk }) });
   if (r.status !== 0) die('Gradle build failed (see above).');
   if (!fs.existsSync(APK_OUT)) die('No signed APK at ' + path.relative(ROOT, APK_OUT) + ': check the signing key properties.');
   fs.mkdirSync(path.dirname(APK), { recursive: true });
   fs.copyFileSync(APK_OUT, APK);
   console.log('\n' + path.relative(ROOT, APK) + '  ' + (fs.statSync(APK).size / 1024 / 1024).toFixed(1) + ' MB, version ' + v.name);
+  if (inspect) console.log('Page inspection is ON in this build (chrome://inspect). When done, install a normal build: npm run android:install');
 }
 
 // ---------- instalacja przez kabel ----------
@@ -132,6 +135,6 @@ const args = process.argv.slice(2);
 if (args.includes('--key')) makeKey();
 else {
   const p = args.includes('--install') ? phone(sdkHome()) : null;
-  buildApk();
+  buildApk(args.includes('--inspect'));
   if (p) install(p);
 }

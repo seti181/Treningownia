@@ -4,6 +4,7 @@
 // głos Androida (także zgłoszony później), zapis kopii przez okno systemu i odpowiedź, gotowość strony (ready),
 // kopia wczytana po starcie od nowa (opened), przycisk Wstecz,
 // odtwarzacz (ekran włączony, mowa, wibracje, ciemne paski), motyw i tryb ciemny telefonu. Strona bez mostu nic z tego nie wystawia.
+// Ze źródła MainActivity.java: podgląd strony tylko w wersji z --inspect, linki na zewnątrz tylko https i http.
 // Ekrany: shots/and-*.png (390 i 320 px, jasny i ciemny).
 const fs = require('fs');
 const path = require('path');
@@ -201,6 +202,17 @@ async function open(b, o) {
   const exposed = await web.evaluate(() => typeof window.__appNative + ' ' + typeof window.TreningowniaAndroid);
   ok('7 the web page without the bridge exposes nothing', exposed === 'undefined undefined', exposed);
   await ctx.close();
+
+  // ---------- 8) MainActivity.java (kod Javy nie działa w tym teście: sprawdzamy tylko jego źródło) ----------
+  const java = fs.readFileSync(path.join(ROOT, 'android', 'app', 'src', 'main', 'java', 'io', 'github', 'seti181', 'treningownia', 'MainActivity.java'), 'utf8');
+  const gradle = fs.readFileSync(path.join(ROOT, 'android', 'app', 'build.gradle'), 'utf8');
+  const debugCalls = java.match(/setWebContentsDebuggingEnabled\(([^)]*)\)/g) || [];
+  ok('8 page inspection follows BuildConfig.INSPECT only', debugCalls.length === 1 && debugCalls[0] === 'setWebContentsDebuggingEnabled(BuildConfig.INSPECT)', debugCalls.join(' '));
+  ok('8 BuildConfig.INSPECT is false unless the build asks for it (-PtvInspect=true)',
+    /buildConfigField 'boolean', 'INSPECT', project\.findProperty\('tvInspect'\) == 'true' \? 'true' : 'false'/.test(gradle) && /buildConfig = true/.test(gradle));
+  const links = (java.match(/shouldOverrideUrlLoading[\s\S]*?\n        }\n/) || [''])[0];
+  ok('8 links leave the app only for https and http, and errors are caught',
+    /!"https"\.equals\(scheme\) && !"http"\.equals\(scheme\)/.test(links) && links.indexOf('!"https"') < links.indexOf('startActivity') && /catch \(RuntimeException e\)/.test(links), links.length + ' chars');
 
   await b.close();
   finish(errors);
