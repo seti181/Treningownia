@@ -24,7 +24,7 @@ Personal context (body, injury history, schedule, how the owner likes to work) i
 - Cloud sync: skipped by the owner (25 November 2026). The code stays, switched off (empty src/config.js); data lives on the phone, and the backup file (Ustawienia) is the only copy elsewhere. Don't bring it up again unless the owner does.
 - Waiting on the owner: Strava/GPX (a watch), ending rehab (only they decide).
 - The 13 December 2026 request (rep counting with tempo, finger blocks, the pull-up path) is built. The pull-up path only shows once the owner ends rehab: check its first levels with them then.
-- Next ideas, to agree with the owner first (docs/roadmap.md → Next): tune after real use, the 5 km test (after the calf rehab), a half-marathon race plan (maybe Porto, September 2027), a beginner edition in European Portuguese for a second person, Treinoteca (an APK over USB; asked and answered 23 December 2026, plan and releases in docs/roadmap.md).
+- Next ideas, to agree with the owner first (docs/roadmap.md → Next): tune after real use, the 5 km test (after the calf rehab), a half-marathon race plan (maybe Porto, September 2027), a beginner edition in European Portuguese for a second person, Treinoteca (an APK over USB; asked and answered 23 December 2026; release 1 built the same day as a separate local copy in `c:\Workspace\treinoteca`, which has its own CLAUDE.md and roadmap: work on it there).
 - Before each new item: post a short summary of the concrete details (doses, paces, screens) and wait for "go".
 
 ## Commands
