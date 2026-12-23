@@ -56,11 +56,15 @@ Items 1 to 4 are built and live (see the decision log). Item 5 was the "later an
 ## In progress
 
 - **Android app** (22 December 2026): installed on the owner's phone over USB and the data moved with a backup. The first install found two problems, both fixed (docs/android.md → How it works): the phone closed the app while a file window was open, so the picked backup was lost; and the text was bigger than on the website, because the web view multiplied it by the phone's font size (1.33). Saving and loading a backup across such a restart were checked on the phone, the Polish voice works, and the owner confirmed the size. Still to check in real use: vibration, the screen staying on, Back, light and dark, the keyboard over a form.
-- **Two security fixes for the Android app**: built on 23 December 2026 (the owner's choice after the security review of 22 December). The APK builds, and the tests check both fixes in the source. Still to do: install the new version on the phone and check it:
+- **Two security fixes for the Android app**: built and installed on the owner's phone on 23 December 2026 (version `2026.12.23-e4e4136`; the owner's choice after the security review of 22 December). On the phone, the app opens no page-inspection socket (`webview_devtools_remote`). The tests check both fixes in the source:
   1. Page inspection (`WebView.setWebContentsDebuggingEnabled`) is off in normal builds. `npm run android:install -- --inspect` makes a build with it on, for debugging; its version ends in `-inspect`. Before this, inspection was always on, so with USB debugging on, the trusted laptop could read and change the app's data through it. That is how the restart and text-size problems were found.
   2. Links leave the app only for `https` and `http`, and any error is caught. Another scheme such as `file://` would have crashed the app; none could be made, since data never becomes a link.
 
-  Also ask the owner: is the signing key (`~/.treningownia`, both files) backed up encrypted; is USB debugging (and Xiaomi's "Install via USB") off between updates; were the extra backup files from the restart test deleted; keep or turn off Android's backup of the app's data (`allowBackup`; Claude suggested keeping it); and clear the old copy in Chrome (seti181.github.io) after the fallback weeks.
+  The setup questions, answered by the owner on 23 December 2026:
+  - USB debugging (and "Install via USB") goes off between updates.
+  - Android's backup of the app's data stays on (`allowBackup`).
+  - "It's already deleted": the extra backup files from the restart test, or the old copy in Chrome; check which.
+  - The signing key was not backed up, and the owner asked Claude to do it. Claude's first attempts didn't finish: the passphrase windows were cancelled or closed, and nothing was written. Still to do: an encrypted copy (gpg, AES-256, a passphrase only the owner knows) to Google Drive. OneDrive is not signed in on the laptop.
 - The 13 December 2026 request (rep counting with tempo, finger blocks, the pull-up path) is built in three releases; the pull-up path waits for the end of rehab, so its first real check comes then.
 
 ## Next (to agree with the owner)
