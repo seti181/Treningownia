@@ -63,8 +63,8 @@ Items 1 to 4 are built and live (see the decision log). Item 5 was the "later an
   The setup questions, answered by the owner on 23 December 2026:
   - USB debugging (and "Install via USB") goes off between updates.
   - Android's backup of the app's data stays on (`allowBackup`).
-  - "It's already deleted": the extra backup files from the restart test, or the old copy in Chrome; check which.
-  - The signing key was not backed up, and the owner asked Claude to do it. Claude's first attempts didn't finish: the passphrase windows were cancelled or closed, and nothing was written. Still to do: an encrypted copy (gpg, AES-256, a passphrase only the owner knows) to Google Drive. OneDrive is not signed in on the laptop.
+  - The old copy in Chrome (seti181.github.io) is already deleted. Not answered yet: were the extra backup files from the restart test deleted?
+  - The signing key is backed up encrypted, at the owner's request: gpg, AES-256, a passphrase only the owner knows, run by the owner in the VS Code terminal. The copy is in Documents and checked to decrypt (docs/android.md → Setup). The owner uploads it to Google Drive (OneDrive is not signed in on the laptop).
 - The 13 December 2026 request (rep counting with tempo, finger blocks, the pull-up path) is built in three releases; the pull-up path waits for the end of rehab, so its first real check comes then.
 
 ## Next (to agree with the owner)
