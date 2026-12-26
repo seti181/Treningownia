@@ -72,7 +72,7 @@ Items 1 to 4 are built and live (see the decision log). Item 5 was the "later an
 1. **Keep using it** (first check on 30 November 2026: all OK; 12 December 2026: the calf rehab goes well, its level stays), then tune when something comes up: points per block, challenge targets, proposal steps, and the calf rehab doses (docs/calf.md says which numbers are ours). Real phones may show things tests can't (voice, vibration, wake lock, installing).
 2. **The 5 km test** (planned for mid-December 2026, now after the calf rehab): the app proposes it after 6 logged runs, but not while the calf rehab is on. After it, strides and then tempo come as proposals (built 25 November 2026, docs/blocks.md); check the first steps with the owner once they appear.
 3. **Race plan for the half marathon** (possibly Porto, September 2027): phases counted back from race day (base, build, peak, taper), weekly long-run and volume targets, race-pace sessions.
-4. **Treinoteca, a beginner edition in European Portuguese** for a second person (asked on 23 December 2026; who it is for: CLAUDE.local.md). Release 1 is built (23 December 2026) as a separate copy in `c:\Workspace\treinoteca`, a local repository with its own CLAUDE.md and roadmap; release 2 waits for the owner's go on the doses. The plan and the answers are below.
+4. **Treinoteca, a beginner edition in European Portuguese** for a second person (asked on 23 December 2026; who it is for: CLAUDE.local.md). Release 1 (23 December 2026) and release 2 (24 December 2026, her exercises and plan) are built as a separate copy in `c:\Workspace\treinoteca`, a local repository with its own CLAUDE.md and roadmap; installed on her Samsung tablet on 26 December 2026. The plan and the answers are below.
 
 ## Idea: a beginner edition in European Portuguese (asked on 23 December 2026)
 
@@ -156,7 +156,7 @@ Items 1 to 4 are built and live (see the decision log). Item 5 was the "later an
 **Suggested releases:**
 
 1. **The edition and the APK** (built 23 December 2026 in the copy): the second app (Treinoteca, `io.github.seti181.treinoteca`) and the Portuguese for every screen, with the left-out parts removed. This app was not changed.
-2. **Exercises and plan.** The new exercises and animations, the library, the default week, the walk-run steps and the proposals. Install it on her phone after this release, so she can start.
+2. **Exercises and plan** (built 24 December 2026 in the copy): the new exercises and animations, the library, the default week, the walk-run steps and the proposals. Installed on her Samsung tablet on 26 December 2026 (not her phone).
 3. **Fitness test, levels, challenges and badges.**
 
 ## Open questions
@@ -214,3 +214,4 @@ Items 1 to 4 are built and live (see the decision log). Item 5 was the "later an
 - 2026-12-23: the owner asked for a beginner edition of the app for a second person: same layout and look, European Portuguese, home workouts of at most 20 minutes to start (glutes and core first, rings, bar, 2 kg dumbbells), and walk-runs up to 1 km without stopping. It is installed over USB on that person's Android phone. Put on the roadmap (Next 4, details in its own section); nothing is built until the owner gives a go. The owner answered every question the same day: the name is Treinoteca, 4 days a week (Monday, Tuesday, Thursday, Saturday), points with their own challenges, a fitness test every 4 weeks with waist and hip measurements, food out of scope, and Claude's pt-PT with no proofreading.
 - 2026-12-23: the two Android security fixes, at the owner's request. Page inspection is off in normal builds; `npm run android:install -- --inspect` makes a debugging build with it on (`BuildConfig.INSPECT`, version name ending in `-inspect`). Links leave the app only for https and http, and errors are caught. tests/test-android.js checks both in the source. Waiting: the reinstall and a check on the phone.
 - 2026-12-23: Treinoteca as a separate local copy (`c:\Workspace\treinoteca`, no GitHub repository), the owner's choice over one codebase with two editions. Release 1 built there the same day: the copy cut down and translated to pt-PT, its own APK (`io.github.seti181.treinoteca`, signed with the same key). This app is unchanged; Treinoteca's roadmap and decisions are kept in its own repository from now on.
+- 2026-12-24: Treinoteca release 2 built and committed there (the owner's "go" on the doses, with step-back proposals and the band block). This app is unchanged.

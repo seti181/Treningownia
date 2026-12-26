@@ -96,7 +96,7 @@ h1, h2, h3 { margin: 0; text-wrap: balance; }
 .tabs .wrap { padding-left: max(4px, env(safe-area-inset-left, 0px)); padding-right: max(4px, env(safe-area-inset-right, 0px)); }
 .tablist { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); max-width: 560px; margin: 0 auto; padding: 7px 0 8px; }
 .tablist [role="tab"] { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 58px; min-width: 0; padding: 0 1px; border: 0; background: transparent; color: var(--muted); font: 800 10.5px/1.1 var(--body); letter-spacing: .07em; text-transform: uppercase; cursor: pointer; }
-.tablist [role="tab"] > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.tablist [role="tab"] > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; line-height: 1.5; margin-block: -2px; } /* wyższa linia: przycięcie nie zjada akcentu w „DZIŚ” (Treinoteca na tablecie Samsung ucinała „DIÁRIO”, 26.12.2026) */
 .tpill { width: 52px; height: 30px; border-radius: 10px; display: grid; place-items: center; transition: background .15s, color .15s; }
 .tablist [role="tab"]:hover { color: var(--ink); }
 .tablist [role="tab"][aria-selected="true"] { color: var(--ink); font-weight: 900; }
